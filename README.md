@@ -12,12 +12,13 @@ Projeto final de **COE241 / COS868 — Probabilidade e Estatística** (2026/2): 
 ```
 .
 ├── analise.py          # script único: EDA → MLE → Bayes → LRT
-├── relatorio.md        # relatório final (partes 1 e 2)
+├── relatorio.tex       # relatório final em LaTeX (partes 1 e 2) — gera o PDF
+├── relatorio.md        # mesmo conteúdo em Markdown (leitura rápida no GitHub)
 ├── requirements.txt    # dependências Python
 ├── data/
 │   └── ndt_tests_corrigido.csv   # dataset (7087 testes, 13 clientes, 7 servidores, ago/2025)
 ├── figuras/            # gráficos gerados pelo script
-└── tabelas/            # tabelas Markdown geradas pelo script
+└── tabelas/            # tabelas geradas pelo script (.tex para o relatório, .md para leitura)
 ```
 
 ## Como rodar
@@ -38,14 +39,29 @@ python3 -m venv .venv
 
 Os resultados são determinísticos: a única parte aleatória é a divisão treino/teste aleatória, que usa `random_state=42`. Rodar de novo gera as mesmas figuras e tabelas.
 
+## Gerar o PDF
+
+Rode o script antes: o `relatorio.tex` inclui as tabelas de `tabelas/*.tex` com `\input{}` e as imagens de `figuras/`.
+
+- **Overleaf:** envie `relatorio.tex` junto com as pastas `figuras/` e `tabelas/` e compile com pdfLaTeX (o padrão).
+- **Local:** com uma distribuição LaTeX instalada (MacTeX, TeX Live ou Tectonic):
+
+```bash
+pdflatex relatorio.tex && pdflatex relatorio.tex
+```
+
+A segunda execução resolve as referências cruzadas. Pacotes usados: babel, booktabs, adjustbox, float, amsmath e hyperref (todos vêm no TeX Live completo).
+
+Antes de entregar, preencha `[Seu nome]` e `[inserir link do repositório]` no `relatorio.tex`.
+
 ## O que o script faz
 
 | Etapa | Saída |
 |---|---|
-| **EDA:** média, mediana, variância, desvio e quantis 0,9/0,95/0,99 por cliente e por servidor; quantis baixos (0,01/0,05/0,1) de throughput | `tabelas/eda_*.md`; `figuras/eda_*.png` (histogramas, boxplots, scatters, série temporal) |
-| **MLE:** Gamma (throughput), Normal (RTT) e Binomial com nₜ=1000 (perda) para client01 e client08 | `tabelas/mle_parametros.md`; `figuras/mle_ajuste_<cliente>.png` (histograma + densidade, QQ-plot) |
-| **Bayes:** Gamma–Gamma, Normal–Normal e Beta–Binomial com divisão 70/30 (cronológica e aleatória); preditiva posterior comparada com o teste; sensibilidade à prior | `tabelas/bayes_resultados.md`, `tabelas/bayes_sensibilidade_prior.md`; `figuras/bayes_preditiva_vs_teste.png` |
-| **LRT:** throughput (Gamma, k conhecido) e RTT (Normal, σ² conhecida), client01 vs client08, α = 0,05 | `tabelas/lrt_resultados.md` |
+| **EDA:** média, mediana, variância, desvio e quantis 0,9/0,95/0,99 por cliente e por servidor; quantis baixos (0,01/0,05/0,1) de throughput | `tabelas/eda_*.{tex,md}`; `figuras/eda_*.png` (histogramas, boxplots, scatters, série temporal) |
+| **MLE:** Gamma (throughput), Normal (RTT) e Binomial com nₜ=1000 (perda) para client01 e client08 | `tabelas/mle_parametros.{tex,md}`; `figuras/mle_ajuste_<cliente>.png` (histograma + densidade, QQ-plot) |
+| **Bayes:** Gamma–Gamma, Normal–Normal e Beta–Binomial com divisão 70/30 (cronológica e aleatória); preditiva posterior comparada com o teste; sensibilidade à prior | `tabelas/bayes_resultados.{tex,md}`, `tabelas/bayes_sensibilidade_prior.{tex,md}`; `figuras/bayes_preditiva_vs_teste.png` |
+| **LRT:** throughput (Gamma, k conhecido) e RTT (Normal, σ² conhecida), client01 vs client08, α = 0,05 | `tabelas/lrt_resultados.{tex,md}` |
 
 Para trocar os clientes analisados, altere as constantes `A` e `B` no topo de `analise.py`. Também ficam lá `N_T`, o número de pacotes por teste, e `ALPHA`, o nível de significância.
 

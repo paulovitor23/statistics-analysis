@@ -2,6 +2,7 @@
 
 Uso:  python3 analise.py    (gera figuras/ e tabelas/)
 """
+import re
 from pathlib import Path
 
 import matplotlib
@@ -39,13 +40,35 @@ VARS = {  # coluna: (rótulo, modelo)
 }
 
 
+TEX_HEAD = {  # cabeçalhos com símbolos matemáticos -> LaTeX
+    "θ_MLE": r"$\hat\theta_{\mathrm{MLE}}$", "E[theta|r]": r"$E[\theta\mid r]$", "E[θ|dados]": r"$E[\theta\mid \mathrm{dados}]$",
+    "k̂ ou σ̂²": r"$\hat k$ ou $\hat\sigma^2$", "χ²_1;0.95": r"$\chi^2_{1;0.95}$", "W_obs": r"$W_{\mathrm{obs}}$",
+    "a_n": "$a_n$", "b_n": "$b_n$", "mu_n": r"$\mu_n$", "tau2_n": r"$\tau_n^2$", "mu": r"$\hat\mu$", "sigma2": r"$\hat\sigma^2$",
+    "k": r"$\hat k$", "beta": r"$\hat\beta$", "p": r"$\hat p$", "E_pred": r"$E[\mathrm{pred}]$", "Var_pred": r"$\mathrm{Var}[\mathrm{pred}]$",
+    "n_A": "$n_A$", "n_B": "$n_B$", "n_treino": r"$n_{\mathrm{treino}}$", "n_teste": r"$n_{\mathrm{teste}}$",
+}
+
+
+def _tex(s: str) -> str:
+    if s in TEX_HEAD:
+        return TEX_HEAD[s]
+    s = re.sub(r"([-\d.]+)e([+-])0*(\d+)", lambda m: rf"${m[1]}\times10^{{{'-' if m[2] == '-' else ''}{m[3]}}}$", s)
+    return "--" if s == "nan" else s.replace("_", r"\_").replace("%", r"\%").replace("&", r"\&").replace("#", r"\#")
+
+
 def md(d: pd.DataFrame, path: str, fmt="{:.4g}"):
-    """Salva DataFrame como tabela Markdown (sem depender de tabulate)."""
+    """Salva DataFrame como tabela Markdown e LaTeX (.tex, para \\input{} no relatório)."""
     d = d.reset_index()
     cells = [[fmt.format(v) if isinstance(v, (float, np.floating)) else str(v) for v in row] for row in d.values]
     lines = ["| " + " | ".join(map(str, d.columns)) + " |", "|" + "---|" * len(d.columns)]
     lines += ["| " + " | ".join(r) + " |" for r in cells]
     (TAB / path).write_text("\n".join(lines) + "\n")
+    # adjustbox só reduz tabelas largas (até 15 colunas); as estreitas ficam no tamanho normal
+    tex = [r"\begin{adjustbox}{max width=\linewidth}", r"\begin{tabular}{" + "l" * len(d.columns) + "}", r"\toprule",
+           " & ".join(_tex(str(c)) for c in d.columns) + r" \\", r"\midrule"]
+    tex += [" & ".join(_tex(c) for c in r) + r" \\" for r in cells]
+    tex += [r"\bottomrule", r"\end{tabular}", r"\end{adjustbox}"]
+    (TAB / path).with_suffix(".tex").write_text("\n".join(tex) + "\n")
 
 
 # ---------------------------------------------------------------- 3.1 EDA
