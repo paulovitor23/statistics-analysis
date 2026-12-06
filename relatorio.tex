@@ -218,17 +218,7 @@ o LRT, e discutimos as limitações na Seção~\ref{sec:disc1}.
 
 \begin{table}[H]\centering
 \caption{Estimativas $\hat\theta_{\mathrm{MLE}}$ (throughput em Mbps, RTT em ms).}
-\begin{tabular}{lll}
-\toprule
-Variável & client01 & client08 \\
-\midrule
-Thr. down (Gamma) & $\hat k=2{,}079$; $\hat\beta=0{,}003197$ (média 650,3) & $\hat k=1{,}138$; $\hat\beta=0{,}004868$ (média 233,9) \\
-Thr. up (Gamma)   & $\hat k=3{,}450$; $\hat\beta=0{,}004831$ (média 714,1) & $\hat k=1{,}299$; $\hat\beta=0{,}005752$ (média 225,9) \\
-RTT down (Normal) & $\hat\mu=44{,}90$; $\hat\sigma^2=2880{,}5$ & $\hat\mu=54{,}42$; $\hat\sigma^2=4531{,}3$ \\
-RTT up (Normal)   & $\hat\mu=31{,}31$; $\hat\sigma^2=2165{,}5$ & $\hat\mu=40{,}78$; $\hat\sigma^2=3854{,}8$ \\
-Perda (Binomial)  & $\hat p=0{,}005241$ & $\hat p=0{,}05061$ \\
-\bottomrule
-\end{tabular}
+\input{tabelas/corpo_mle.tex}
 \end{table}
 
 A tabela completa, com as log-verossimilhanças, está no Apêndice~\ref{ap:mle}.
@@ -318,26 +308,14 @@ $x_t\mid p\sim\mathrm{Binomial}(1000,p)$, com $n_{\mathrm{tot}}=1000\cdot n_{\ma
 \end{itemize}
 
 \begin{table}[H]\centering
-\caption{Posterior, preditiva e dados de teste --- divisão cronológica (throughput em Mbps, RTT em ms).}
-\begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{llllllll}
-\toprule
-Cliente & Variável & Posterior & $E[\mathrm{pred}]$ & $\mathrm{Var}[\mathrm{pred}]$ & Média teste & Var teste \\
-\midrule
-client01 & Thr. down & $a_n=677{,}8$; $b_n=215\,345$ & 646,7 & 206\,677 & 658,8 & 117\,315 \\
-client01 & Thr. up   & $a_n=1176{,}8$; $b_n=238\,936$ & 717,5 & 146\,377 & 706,0 & 87\,468 \\
-client01 & RTT down  & $\mu_n=45{,}85$; $\tau_n^2=9{,}02$ & 45,85 & 3014 & 42,69 & 2601 \\
-client01 & RTT up    & $\mu_n=30{,}77$; $\tau_n^2=6{,}45$ & 30,77 & 2155 & 32,58 & 2219 \\
-client01 & Perda     & $a_n=1931$; $b_n=331\,071$ & 0,00580 & $5{,}8\cdot10^{-6}$ & 0,00394 & $8{,}7\cdot10^{-5}$ \\
-client08 & Thr. down & $a_n=22\,763$; $b_n=39\,210$ & \textbf{89,7} & 155 & \textbf{569,0} & 123\,437 \\
-client08 & Thr. up   & $a_n=17\,572$; $b_n=40\,091$ & \textbf{91,7} & 210 & \textbf{537,7} & 67\,969 \\
-client08 & RTT down  & $\mu_n=55{,}59$; $\tau_n^2=11{,}98$ & 55,59 & 5255 & 51,69 & 2881 \\
-client08 & RTT up    & $\mu_n=41{,}32$; $\tau_n^2=10{,}04$ & 41,32 & 4404 & 39,52 & 2614 \\
-client08 & Perda     & $a_n=30\,557$; $b_n=406\,445$ & \textbf{0,0699} & $6{,}5\cdot10^{-5}$ & \textbf{0,0057} & $3{,}2\cdot10^{-4}$ \\
-\bottomrule
-\end{tabular}
-\end{adjustbox}
+\caption{Posterior, preditiva e dados de teste --- divisão cronológica (throughput em Mbps, RTT em ms, perda em fração).}
+\input{tabelas/corpo_bayes.tex}
 \end{table}
+
+\paragraph{Verificação das fórmulas.} Para cada caso, o script simula $4\times10^5$ valores de $\theta$ da posterior e,
+para cada um, uma nova observação da likelihood. A média e a variância simuladas coincidem com as fórmulas fechadas
+da preditiva (erro relativo $<0{,}2\%$; tabela no Apêndice~\ref{ap:bayes}). O código também exige $a_n>2$ na
+Gamma--Gamma, condição para a média e a variância preditivas existirem (eqs.~24--25 do enunciado).
 
 A tabela completa, incluindo a divisão aleatória, está no Apêndice~\ref{ap:bayes}.
 
@@ -381,26 +359,21 @@ Com as priors fracas, $E[\theta\mid\text{dados}]\approx\hat\theta_{\mathrm{MLE}}
 Isso é esperado: a média da posterior é uma média ponderada pelas precisões (eq.~5 do enunciado), e o peso dos
 dados ($n$ = 333--437) esmaga o da prior.
 
-Para tornar o efeito da prior visível, repetimos o cálculo com $n=5$ e com uma \textbf{prior forte e
-propositalmente errada}: $\mathcal N(200,1)$ para RTT, Gamma$(5000,5000)$ para $\beta$ e Beta$(500,500)$ para
-perda. A tabela completa está no Apêndice~\ref{ap:bayes}.
+Para tornar o efeito da prior visível, repetimos o cálculo com só as $n=5$ primeiras observações do treino e com
+uma \textbf{prior forte e propositalmente errada}: $\mathcal N(200,1)$ para RTT, Gamma$(5000,5000)$ para $\beta$ e
+Beta$(500,500)$ para perda. Para manter a comparação coerente, o parâmetro ``conhecido'' ($\sigma^2$ ou $k$) também
+é reestimado com as mesmas $n$ observações. A tabela do client01 está abaixo; a do client08, no
+Apêndice~\ref{ap:bayes}.
 
 \begin{table}[H]\centering
-\caption{Sensibilidade à prior (client01).}
-\begin{tabular}{lccc}
-\toprule
-Caso & $\hat\theta_{\mathrm{MLE}}$ & $E[\theta\mid\text{dados}]$ prior fraca & $E[\theta\mid\text{dados}]$ prior forte \\
-\midrule
-RTT down, $n=5$   & 159,2   & 153,0   & 199,9 \\
-RTT down, $n=333$ & 45,85   & 45,85   & 184,6 \\
-Perda, $n=5$      & 0,00158 & 0,00180 & 0,0847 \\
-Perda, $n=333$    & 0,00580 & 0,00580 & 0,00728 \\
-\bottomrule
-\end{tabular}
+\caption{Sensibilidade à prior (client01): $\hat\theta_{\mathrm{MLE}}$ e $E[\theta\mid\text{dados}]$ com cada prior.
+$\theta$ é $\beta$ (throughput, Mbps$^{-1}$), $\mu$ (RTT, ms) ou $p$ (perda).}
+\input{tabelas/corpo_sensibilidade.tex}
 \end{table}
 
 \begin{itemize}
-  \item Com prior fraca, mesmo $n=5$ já fica perto do MLE.
+  \item Com prior fraca, mesmo $n=5$ fica perto do MLE (RTT down: 145,7 contra 159,2). A diferença é maior que com
+        $n$ grande porque, com 5 pontos, a precisão dos dados é baixa e a prior centrada em 50 ms ainda puxa a média.
   \item Com prior forte, a posterior é dominada pela prior quando $n$ é pequeno.
   \item Com $n$ grande, a prior Beta forte é ``lavada'' pelos dados: 333\,000 pacotes contra 1000 pseudo-pacotes.
   \item A prior Normal com $\tau_0=1$ ms continua dominando mesmo com $n=333$, porque sua precisão (1) é maior que
@@ -463,19 +436,9 @@ onde $C$ não depende de $\beta$. Derivando, $\hat\beta=k/\bar y$.
     -2\log\Lambda=-2(\ell_0-\ell_1)=-2k\Big[n_A\log\frac{\Yb_A}{\Yb}+n_B\log\frac{\Yb_B}{\Yb}\Big]
     =2k\Big[n_A\log\frac{\Yb}{\Yb_A}+n_B\log\frac{\Yb}{\Yb_B}\Big].\qquad\blacksquare
   \]
-  \item \textbf{Resultado} ($\hat k$ = MLE da Gamma na amostra conjunta, $\alpha=0{,}05$, $\chi^2_{1;0,95}=3{,}841$):
+  \item \textbf{Resultado.} $\hat k$ é o MLE da Gamma na amostra conjunta. Os valores de $\bar Y_A$, $\bar Y_B$,
+        $\bar Y$, $\ell_0$, $\ell_1$ e $W_{\mathrm{obs}}$ estão na Seção~\ref{sec:lrtnum}.
 \end{enumerate}
-
-\begin{table}[H]\centering
-\begin{tabular}{lcccccccc}
-\toprule
-Variável & $\Yb_A$ & $\Yb_B$ & $\Yb$ & $\hat k$ & $W_{\mathrm{obs}}$ & p-valor & Decisão \\
-\midrule
-Thr. down & 650,3 & 233,9 & 413,9 & 1,090 & \textbf{308,9} & $4\cdot10^{-69}$ & rejeita $H_0$ \\
-Thr. up   & 714,1 & 225,9 & 436,9 & 1,196 & \textbf{427,2} & $7\cdot10^{-95}$ & rejeita $H_0$ \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 \subsection{LRT Normal (RTT), $\sigma^2$ conhecida}
 
@@ -498,22 +461,25 @@ Para uma amostra Normal, $\ell(\mu)=-\frac n2\log(2\pi\sigma^2)-\frac{1}{2\sigma
      =\frac{1}{\sigma^2}\,\frac{n_An_B}{n_A+n_B}(\Yb_A-\Yb_B)^2.\qquad\blacksquare
   \]
   \item \textbf{Resultado.} $\hat\sigma^2$ é o MLE da variância comum: os desvios de cada grupo em torno da própria
-        média, divididos por $n$.
+        média, divididos por $n$. Os valores estão na Seção~\ref{sec:lrtnum}.
 \end{enumerate}
 
+\subsection{Resultados numéricos dos dois testes}\label{sec:lrtnum}
+
+A tabela abaixo traz, para cada variável, as log-verossimilhanças maximizadas sob $H_0$ ($\ell_0=\log L_0$) e sob
+$H_1$ ($\ell_1=\log L_1$), $\log\Lambda=\ell_0-\ell_1$ e $W_{\mathrm{obs}}=-2\log\Lambda$. $\Lambda$ é reportado em
+escala log porque $e^{-154}$ não é representável em ponto flutuante de forma útil. O valor crítico é
+$\chi^2_{1;0{,}95}=3{,}841$ ($\alpha=0{,}05$).
+
 \begin{table}[H]\centering
-\begin{tabular}{lcccccc}
-\toprule
-Variável & $\Yb_A$ & $\Yb_B$ & $\hat\sigma^2$ & $W_{\mathrm{obs}}$ & p-valor & Decisão \\
-\midrule
-RTT down & 44,90 & 54,42 & 3817,6 & \textbf{6,42} & 0,011  & rejeita $H_0$ \\
-RTT up   & 31,31 & 40,78 & 3124,4 & \textbf{7,76} & 0,0053 & rejeita $H_0$ \\
-\bottomrule
-\end{tabular}
+\caption{LRT client01 (A) vs client08 (B). Throughput: Gamma com $\hat k$ comum; RTT: Normal com $\hat\sigma^2$ comum.}
+\input{tabelas/corpo_lrt.tex}
 \end{table}
 
-As duas fórmulas fechadas foram conferidas no código contra $-2(\ell_0-\ell_1)$ calculado diretamente das
-log-densidades (função \texttt{loglik\_check}).
+O código calcula $\ell_0$ e $\ell_1$ diretamente das log-densidades (\texttt{scipy.stats}) e verifica, com um
+\texttt{assert}, que a fórmula fechada de $W$ dos itens 6.1.3 e 6.2.3 coincide com $-2(\ell_0-\ell_1)$ nos próprios
+dados (função \texttt{lrt} em \texttt{analise.py}).
+
 
 \subsection{Discussão e conclusão (parte 2)}
 
@@ -583,7 +549,9 @@ numericamente no código. A interpretação e as conclusões foram revisadas pel
 \section{Resultados Bayesianos completos}\label{ap:bayes}
 \input{tabelas/bayes_resultados.tex}\par\bigskip
 \textit{Sensibilidade à prior:}\par
-\input{tabelas/bayes_sensibilidade_prior.tex}
+\input{tabelas/bayes_sensibilidade_prior.tex}\par\bigskip
+\textit{Verificação por Monte Carlo da preditiva (divisão cronológica, $4\times10^5$ simulações):}\par
+\input{tabelas/bayes_verificacao_mc.tex}
 
 \section{Resultados LRT}
 \input{tabelas/lrt_resultados.tex}

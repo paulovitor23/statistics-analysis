@@ -60,8 +60,18 @@ Antes de entregar, preencha `[Seu nome]` e `[inserir link do repositório]` no `
 |---|---|
 | **EDA:** média, mediana, variância, desvio e quantis 0,9/0,95/0,99 por cliente e por servidor; quantis baixos (0,01/0,05/0,1) de throughput | `tabelas/eda_*.{tex,md}`; `figuras/eda_*.png` (histogramas, boxplots, scatters, série temporal) |
 | **MLE:** Gamma (throughput), Normal (RTT) e Binomial com nₜ=1000 (perda) para client01 e client08 | `tabelas/mle_parametros.{tex,md}`; `figuras/mle_ajuste_<cliente>.png` (histograma + densidade, QQ-plot) |
-| **Bayes:** Gamma–Gamma, Normal–Normal e Beta–Binomial com divisão 70/30 (cronológica e aleatória); preditiva posterior comparada com o teste; sensibilidade à prior | `tabelas/bayes_resultados.{tex,md}`, `tabelas/bayes_sensibilidade_prior.{tex,md}`; `figuras/bayes_preditiva_vs_teste.png` |
-| **LRT:** throughput (Gamma, k conhecido) e RTT (Normal, σ² conhecida), client01 vs client08, α = 0,05 | `tabelas/lrt_resultados.{tex,md}` |
+| **Bayes:** Gamma–Gamma, Normal–Normal e Beta–Binomial com divisão 70/30 (cronológica e aleatória); preditiva posterior comparada com o teste; sensibilidade à prior | `tabelas/bayes_resultados.{tex,md}`, `tabelas/bayes_sensibilidade_prior.{tex,md}`, `tabelas/bayes_verificacao_mc.{tex,md}` (checagem por Monte Carlo da preditiva); `figuras/bayes_preditiva_vs_teste.png` |
+| **LRT:** throughput (Gamma, k conhecido) e RTT (Normal, σ² conhecida), client01 vs client08, α = 0,05; reporta ℓ₀, ℓ₁, log Λ e W | `tabelas/lrt_resultados.{tex,md}` |
+
+As tabelas `tabelas/corpo_*.tex` são versões compactas usadas no corpo do `relatorio.tex`. Assim, os números das tabelas do relatório vêm direto do script e não são digitados.
+
+### Verificações automáticas
+
+O script para com erro (`assert`) se alguma conferência falhar:
+
+- **LRT:** a fórmula fechada de W precisa ser igual a −2(ℓ₀ − ℓ₁) calculado direto das densidades, nos dados reais.
+- **Preditiva Bayesiana:** a média e a variância das fórmulas fechadas precisam bater com uma simulação de Monte Carlo (4·10⁵ amostras).
+- **Gamma–Gamma:** aₙ > 2, condição para a média e a variância preditivas existirem.
 
 Para trocar os clientes analisados, altere as constantes `A` e `B` no topo de `analise.py`. Também ficam lá `N_T`, o número de pacotes por teste, e `ALPHA`, o nível de significância.
 

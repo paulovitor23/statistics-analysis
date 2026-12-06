@@ -201,6 +201,8 @@ As log-verossimilhanças estão em `tabelas/mle_parametros.md`.
 
 ![Preditiva vs teste](figuras/bayes_preditiva_vs_teste.png)
 
+**Verificação das fórmulas:** para cada caso, o script simula 4·10⁵ valores de θ da posterior e, para cada um, uma nova observação da likelihood. A média e a variância simuladas coincidem com as fórmulas fechadas da preditiva, com erro relativo < 0,2% (`tabelas/bayes_verificacao_mc.md`). O código também exige aₙ > 2 na Gamma–Gamma, condição para a média e a variância preditivas existirem (eqs. 24–25).
+
 **Comparação com o teste:**
 
 - **client01 (estacionário):**
@@ -224,16 +226,16 @@ Com as priors fracas, **E[θ | dados] ≈ θ̂_MLE até a 3ª–4ª casa decimal
 
 Isso é esperado: a média da posterior é uma média ponderada pelas precisões (eq. 5), e o peso dos dados (n = 333–437) esmaga o da prior.
 
-Para tornar o efeito da prior visível, repetimos o cálculo com **n = 5** e com uma **prior forte e propositalmente errada** (`tabelas/bayes_sensibilidade_prior.md`):
+Para tornar o efeito da prior visível, repetimos o cálculo com só as **n = 5** primeiras observações do treino e com uma **prior forte e propositalmente errada** (`tabelas/bayes_sensibilidade_prior.md`). Para manter a comparação coerente, o parâmetro "conhecido" (σ² ou k) também é reestimado com as mesmas n observações:
 
 | caso (client01) | θ̂_MLE | E[θ\|dados] prior fraca | E[θ\|dados] prior forte |
 |---|---|---|---|
-| RTT down, n=5 | 159,2 | 153,0 | 199,9 (prior N(200, 1)) |
+| RTT down, n=5 | 159,2 | 145,7 | 200,0 (prior N(200, 1)) |
 | RTT down, n=333 | 45,85 | 45,85 | 184,6 |
 | perda, n=5 | 0,00158 | 0,00180 | 0,0847 (prior Beta(500,500)) |
 | perda, n=333 | 0,00580 | 0,00580 | 0,00728 |
 
-- Com prior fraca, mesmo n = 5 já fica perto do MLE.
+- Com prior fraca, mesmo n = 5 fica perto do MLE (RTT down: 145,7 contra 159,2). A diferença é maior que com n grande porque, com 5 pontos, a precisão dos dados é baixa e a prior centrada em 50 ms ainda puxa a média.
 - Com prior forte, a posterior é dominada pela prior quando n é pequeno.
 - Com n grande, a prior Beta forte é "lavada" pelos dados: 333 000 pacotes contra 1000 pseudo-pacotes.
 - A prior Normal com τ₀ = 1 ms continua dominando mesmo com n = 333, porque sua precisão (1) é maior que a dos dados (333/2880 ≈ 0,12).
@@ -271,12 +273,7 @@ Seja ℓ(β) = log L = Σᵢ [k log β − log Γ(k) + (k−1) log yᵢ − β y
    ℓ₁ = nA k log(k/ȲA) − nA k + nB k log(k/ȲB) − nB k + C.
 3. Como n = nA + nB, os termos −nk e C se cancelam:
    −2 log Λ = −2(ℓ₀ − ℓ₁) = −2k[nA log(ȲA/Ȳ) + nB log(ȲB/Ȳ)] = **2k[nA log(Ȳ/ȲA) + nB log(Ȳ/ȲB)]**. ∎
-4. **Resultado** (k̂ = MLE da Gamma na amostra conjunta, α = 0,05, χ²₁;0,95 = 3,841):
-
-| variável | ȲA | ȲB | Ȳ | k̂ | W_obs | p-valor | decisão |
-|---|---|---|---|---|---|---|---|
-| Throughput down | 650,3 | 233,9 | 413,9 | 1,090 | **308,9** | 4·10⁻⁶⁹ | **rejeita H₀** |
-| Throughput up | 714,1 | 225,9 | 436,9 | 1,196 | **427,2** | 7·10⁻⁹⁵ | **rejeita H₀** |
+4. **Resultado.** k̂ é o MLE da Gamma na amostra conjunta. Os valores numéricos estão na seção 6.3.
 
 ### 6.2 LRT Normal (RTT), σ² conhecido
 
@@ -289,16 +286,22 @@ Seja ℓ(β) = log L = Σᵢ [k log β − log Γ(k) + (k−1) log yᵢ − β y
    Usando Ȳ = (nAȲA + nBȲB)/n, temos ȲA−Ȳ = nB(ȲA−ȲB)/n e ȲB−Ȳ = −nA(ȲA−ȲB)/n. Portanto
    nA(ȲA−Ȳ)² + nB(ȲB−Ȳ)² = (nA nB² + nB nA²)(ȲA−ȲB)²/n² = (nA nB/n)(ȲA−ȲB)², e
    **W = (1/σ²) · nA nB/(nA+nB) · (ȲA − ȲB)²**. ∎
-4. **Resultado.** σ̂² é o MLE da variância comum: os desvios de cada grupo em torno da própria média, divididos por n.
+4. **Resultado.** σ̂² é o MLE da variância comum: os desvios de cada grupo em torno da própria média, divididos por n. Os valores numéricos estão na seção 6.3.
 
-| variável | ȲA | ȲB | σ̂² | W_obs | p-valor | decisão |
-|---|---|---|---|---|---|---|
-| RTT down | 44,90 | 54,42 | 3817,6 | **6,42** | 0,011 | **rejeita H₀** |
-| RTT up | 31,31 | 40,78 | 3124,4 | **7,76** | 0,0053 | **rejeita H₀** |
+### 6.3 Resultados numéricos dos dois testes
 
-As duas fórmulas fechadas foram conferidas no código contra −2(ℓ₀ − ℓ₁) calculado diretamente das log-densidades (função `loglik_check`).
+ℓ₀ e ℓ₁ são as log-verossimilhanças maximizadas sob H₀ e H₁; log Λ = ℓ₀ − ℓ₁ e W = −2 log Λ. Λ aparece em escala log porque e⁻¹⁵⁴ não é representável de forma útil. α = 0,05 e χ²₁;0,95 = 3,841. Tabela completa em `tabelas/lrt_resultados.md`.
 
-### 6.3 Discussão e conclusão (parte 2)
+| variável | ȲA | ȲB | k̂ ou σ̂² | ℓ₀ | ℓ₁ | log Λ | W_obs | p-valor | decisão |
+|---|---|---|---|---|---|---|---|---|---|
+| Throughput down | 650,3 | 233,9 | 1,090 | −7732,8 | −7578,3 | −154,5 | **308,9** | 4·10⁻⁶⁹ | **rejeita H₀** |
+| Throughput up | 714,1 | 225,9 | 1,196 | −7784,3 | −7570,7 | −213,6 | **427,2** | 7·10⁻⁹⁵ | **rejeita H₀** |
+| RTT down | 44,90 | 54,42 | 3817,6 | −6105,6 | −6102,4 | −3,21 | **6,42** | 0,011 | **rejeita H₀** |
+| RTT up | 31,31 | 40,78 | 3124,4 | −5996,0 | −5992,1 | −3,88 | **7,76** | 0,0053 | **rejeita H₀** |
+
+O código calcula ℓ₀ e ℓ₁ diretamente das log-densidades (`scipy.stats`) e verifica, com um `assert`, que a fórmula fechada de W coincide com −2(ℓ₀ − ℓ₁) nos próprios dados (função `lrt` em `analise.py`).
+
+### 6.4 Discussão e conclusão (parte 2)
 
 - **Throughput:** a rejeição é esmagadora (W ≈ 300–430 contra o limiar de 3,84). O client08 tem uma vazão média ~2,8× menor, o que confirma a EDA.
 - **RTT:** H₀ também é rejeitada a 5%, mas com margem pequena (p ≈ 0,01). A diferença de ~10 ms nas médias não vem de uma latência de acesso diferente, já que as medianas são iguais (10–11 ms). Ela vem de o client08 ter mais testes em caminhos longos: 26% dos testes em servidores distantes contra 21%, e mais testes no modo de ~220 ms (q0,95 de 219 ms contra 122 ms). Ou seja, o teste detecta uma diferença na **mistura de caminhos**, não na "latência do cliente". A 1% de significância, o RTT de download não seria rejeitado.

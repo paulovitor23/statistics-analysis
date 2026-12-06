@@ -42,27 +42,37 @@ VARS = {  # coluna: (rótulo, modelo)
 
 TEX_HEAD = {  # cabeçalhos com símbolos matemáticos -> LaTeX
     "θ_MLE": r"$\hat\theta_{\mathrm{MLE}}$", "E[theta|r]": r"$E[\theta\mid r]$", "E[θ|dados]": r"$E[\theta\mid \mathrm{dados}]$",
-    "k̂ ou σ̂²": r"$\hat k$ ou $\hat\sigma^2$", "χ²_1;0.95": r"$\chi^2_{1;0.95}$", "W_obs": r"$W_{\mathrm{obs}}$",
+    "k̂ ou σ̂²": r"$\hat k$ ou $\hat\sigma^2$", "χ²_1;0.95": r"$\chi^2_{1;0{,}95}$", "W_obs": r"$W_{\mathrm{obs}}$",
     "a_n": "$a_n$", "b_n": "$b_n$", "mu_n": r"$\mu_n$", "tau2_n": r"$\tau_n^2$", "mu": r"$\hat\mu$", "sigma2": r"$\hat\sigma^2$",
     "k": r"$\hat k$", "beta": r"$\hat\beta$", "p": r"$\hat p$", "E_pred": r"$E[\mathrm{pred}]$", "Var_pred": r"$\mathrm{Var}[\mathrm{pred}]$",
     "n_A": "$n_A$", "n_B": "$n_B$", "n_treino": r"$n_{\mathrm{treino}}$", "n_teste": r"$n_{\mathrm{teste}}$",
+    "ℓ0": r"$\ell_0$", "ℓ1": r"$\ell_1$", "log Λ": r"$\log\Lambda$", "média_A": r"$\bar Y_A$", "média_B": r"$\bar Y_B$",
+    "média_conjunta": r"$\bar Y$", "média_teste": "média teste", "var_teste": "var.\\ teste", "rejeita H0": "rejeita $H_0$",
+    "não rejeita H0": "não rejeita $H_0$","erro_rel_média": r"erro rel.\ $E$", "erro_rel_var": r"erro rel.\ Var",
 }
 
 
 def _tex(s: str) -> str:
     if s in TEX_HEAD:
         return TEX_HEAD[s]
+    if s == "nan":
+        return "--"
     s = re.sub(r"([-\d.]+)e([+-])0*(\d+)", lambda m: rf"${m[1]}\times10^{{{'-' if m[2] == '-' else ''}{m[3]}}}$", s)
-    return "--" if s == "nan" else s.replace("_", r"\_").replace("%", r"\%").replace("&", r"\&").replace("#", r"\#")
+    s = re.sub(r"(\d)\.(\d)", r"\1{,}\2", s)  # vírgula decimal (pt-BR); {,} funciona em texto e em modo matemático
+    parts = s.split("$")  # partes ímpares estão em modo matemático: lá "_" é subscrito e não pode ser escapado
+    for i in range(0, len(parts), 2):
+        parts[i] = parts[i].replace("_", r"\_").replace("%", r"\%").replace("&", r"\&").replace("#", r"\#")
+    return "$".join(parts)
 
 
-def md(d: pd.DataFrame, path: str, fmt="{:.4g}"):
-    """Salva DataFrame como tabela Markdown e LaTeX (.tex, para \\input{} no relatório)."""
+def salvar_tabela(d: pd.DataFrame, path: str, fmt="{:.4g}", so_tex=False):
+    """Salva DataFrame em tabelas/ como LaTeX (.tex, para \\input{} no relatório) e, se so_tex=False, Markdown."""
     d = d.reset_index()
     cells = [[fmt.format(v) if isinstance(v, (float, np.floating)) else str(v) for v in row] for row in d.values]
-    lines = ["| " + " | ".join(map(str, d.columns)) + " |", "|" + "---|" * len(d.columns)]
-    lines += ["| " + " | ".join(r) + " |" for r in cells]
-    (TAB / path).write_text("\n".join(lines) + "\n")
+    if not so_tex:
+        lines = ["| " + " | ".join(map(str, d.columns)) + " |", "|" + "---|" * len(d.columns)]
+        lines += ["| " + " | ".join(r) + " |" for r in cells]
+        (TAB / path).write_text("\n".join(lines) + "\n")
     # adjustbox só reduz tabelas largas (até 15 colunas); as estreitas ficam no tamanho normal
     tex = [r"\begin{adjustbox}{max width=\linewidth}", r"\begin{tabular}{" + "l" * len(d.columns) + "}", r"\toprule",
            " & ".join(_tex(str(c)) for c in d.columns) + r" \\", r"\midrule"]
@@ -85,10 +95,10 @@ for col, (label, _) in VARS.items():
     for by in ("client", "server"):
         t = df.groupby(by)[col].apply(describe).unstack()
         t["n"] = t["n"].astype(int)
-        md(t, f"eda_{col}_por_{by}.md")
+        salvar_tabela(t, f"eda_{col}_por_{by}.md")
     # quantis baixos de throughput: a "cauda ruim" de vazão está à esquerda
     if col.endswith("mbps"):
-        md(df.groupby("client")[col].quantile([0.01, 0.05, 0.1]).unstack(), f"eda_{col}_quantis_baixos.md")
+        salvar_tabela(df.groupby("client")[col].quantile([0.01, 0.05, 0.1]).unstack(), f"eda_{col}_quantis_baixos.md")
 
 sel = df[df.client.isin([A, B])]
 
@@ -203,7 +213,20 @@ for c in (A, B):
     fig.tight_layout()
     fig.savefig(FIG / f"mle_ajuste_{c}.png", dpi=110)
     plt.close(fig)
-md(pd.DataFrame(rows).set_index("cliente"), "mle_parametros.md", fmt="{:.6g}")
+salvar_tabela(pd.DataFrame(rows).set_index("cliente"), "mle_parametros.md", fmt="{:.6g}")
+
+
+def fmt_param(model: str, th: dict) -> str:
+    if model == "gamma":
+        return rf"$\hat k={th['k']:.4g}$; $\hat\beta={th['beta']:.4g}$ (média {th['k'] / th['beta']:.1f})"
+    if model == "normal":
+        return rf"$\hat\mu={th['mu']:.2f}$; $\hat\sigma^2={th['sigma2']:.1f}$"
+    return rf"$\hat p={th['p']:.4g}$"
+
+
+# tabela compacta para o corpo do relatório (os números do texto vêm daqui, não são digitados)
+salvar_tabela(pd.DataFrame({c: {f"{label} ({model})": fmt_param(model, theta[c, col]) for col, (label, model) in VARS.items()}
+                            for c in (A, B)}).rename_axis("variável"), "corpo_mle.tex", so_tex=True)
 
 
 # ---------------------------------------------------------------- 3.3 Bayes
@@ -224,6 +247,7 @@ def bayes(x_tr: np.ndarray, model: str, th: dict, prior: dict) -> dict:
     if model == "gamma":  # k conhecido = k̂_MLE
         k = th["k"]
         an, bn = prior["a0"] + n * k, prior["b0"] + x_tr.sum()
+        assert an > 2, f"a_n={an:.3g}: média (a_n>1) e variância (a_n>2) preditivas não existem"  # eqs. 24-25
         return {"a_n": an, "b_n": bn, "E[theta|r]": an / bn,
                 "E_pred": k * bn / (an - 1), "Var_pred": k * (k + an - 1) * bn**2 / ((an - 1) ** 2 * (an - 2))}
     x = np.round(x_tr * N_T)  # contagens de perda por teste
@@ -244,27 +268,58 @@ PRIORS_FORTES = {  # prior forte e "errada", só para mostrar o efeito da prior
     "binom": {"a0": 500.0, "b0": 500.0},
 }
 
-brows, srows = [], []
+def mc_check(model: str, th: dict, post: dict, n=400_000) -> tuple:
+    """Confere E e Var da preditiva fechada simulando θ ~ posterior e depois y ~ likelihood(θ)."""
+    rng = np.random.default_rng(1)
+    if model == "normal":
+        y = rng.normal(rng.normal(post["mu_n"], np.sqrt(post["tau2_n"]), n), np.sqrt(th["sigma2"]))
+    elif model == "gamma":
+        y = rng.gamma(th["k"], 1 / rng.gamma(post["a_n"], 1 / post["b_n"], n))  # numpy usa scale = 1/rate
+    else:
+        y = rng.binomial(N_T, rng.beta(post["a_n"], post["b_n"], n)) / N_T
+    em, ev = abs(y.mean() / post["E_pred"] - 1), abs(y.var() / post["Var_pred"] - 1)
+    assert em < 0.01 and ev < 0.05, (model, em, ev)  # erro de Monte Carlo com 4e5 amostras fica bem abaixo disso
+    return em, ev
+
+
+THETA_KEY = {"normal": "mu", "gamma": "beta", "binom": "p"}  # parâmetro que a prior conjugada atualiza
+brows, srows, mrows = [], [], []
 for c, shuffle in ((A, False), (B, False), (A, True), (B, True)):
     s = sel[sel.client == c]
     tr, te = chrono_split(s, shuffle=shuffle)
     for col, (label, model) in VARS.items():
-        th_tr = mle(tr[col].to_numpy(), model)  # MLE no treino, para usar como parâmetro "conhecido"
-        post = bayes(tr[col].to_numpy(), model, th_tr, PRIORS[model])
-        mle_point = {"normal": th_tr.get("mu"), "gamma": th_tr.get("beta"), "binom": th_tr.get("p")}[model]
+        x_tr = tr[col].to_numpy()
+        th_tr = mle(x_tr, model)  # MLE no treino, para usar como parâmetro "conhecido"
+        post = bayes(x_tr, model, th_tr, PRIORS[model])
         brows.append({"cliente": c, "divisão": "aleatória" if shuffle else "cronológica", "variável": label, "n_treino": len(tr), "n_teste": len(te),
-                      "θ_MLE": mle_point, **post,
+                      "θ_MLE": th_tr[THETA_KEY[model]], **post,
                       "média_teste": te[col].mean(), "var_teste": te[col].var(ddof=1)})
-        for name, pr in () if shuffle else (("fraca", PRIORS[model]), ("forte", PRIORS_FORTES[model])):
-            for n in (5, len(tr)):
-                p = bayes(tr[col].to_numpy()[:n], model, th_tr, pr)
-                m = mle(tr[col].to_numpy()[:n], model)
-                m = {"normal": m.get("mu"), "gamma": m.get("beta"), "binom": m.get("p")}[model]
-                srows.append({"cliente": c, "variável": label, "prior": name, "n": n,
-                              "θ_MLE": m, "E[θ|dados]": p["E[theta|r]"]})
+        if shuffle:
+            continue
+        em, ev = mc_check(model, th_tr, post)
+        mrows.append({"cliente": c, "variável": label, "E_pred": post["E_pred"], "erro_rel_média": em,
+                      "Var_pred": post["Var_pred"], "erro_rel_var": ev})
+        for n in (5, len(tr)):
+            th_n = mle(x_tr[:n], model)  # σ² e k reestimados com as mesmas n observações
+            row = {"cliente": c, "variável": label, "n": n, "θ_MLE": th_n[THETA_KEY[model]]}
+            for name, pr in (("fraca", PRIORS[model]), ("forte", PRIORS_FORTES[model])):
+                row[f"prior {name}"] = bayes(x_tr[:n], model, th_n, pr)["E[theta|r]"]
+            srows.append(row)
 bt = pd.DataFrame(brows).set_index("cliente")
-md(bt, "bayes_resultados.md", fmt="{:.6g}")
-md(pd.DataFrame(srows).set_index("cliente"), "bayes_sensibilidade_prior.md", fmt="{:.6g}")
+salvar_tabela(bt, "bayes_resultados.md", fmt="{:.6g}")
+st = pd.DataFrame(srows).set_index("cliente")
+salvar_tabela(st, "bayes_sensibilidade_prior.md", fmt="{:.6g}")
+salvar_tabela(pd.DataFrame(mrows).set_index("cliente"), "bayes_verificacao_mc.md", fmt="{:.4g}")
+
+# tabelas compactas para o corpo do relatório
+fmt_post = {"normal": lambda r: rf"$\mu_n={r.mu_n:.2f}$; $\tau_n^2={r.tau2_n:.2f}$",
+            "gamma": lambda r: rf"$a_n={r.a_n:.1f}$; $b_n={r.b_n:.0f}$",
+            "binom": lambda r: rf"$a_n={r.a_n:.0f}$; $b_n={r.b_n:.0f}$"}
+crono = bt[bt["divisão"] == "cronológica"].reset_index()
+crono["posterior"] = [fmt_post[VARS[col][1]](r) for r, col in zip(crono.itertuples(), list(VARS) * 2)]
+salvar_tabela(crono.set_index("cliente")[["variável", "posterior", "E_pred", "Var_pred", "média_teste", "var_teste"]],
+              "corpo_bayes.tex", so_tex=True)
+salvar_tabela(st.loc[[A], ["variável", "n", "θ_MLE", "prior fraca", "prior forte"]], "corpo_sensibilidade.tex", so_tex=True)
 
 # gráfico: preditiva posterior vs histograma do teste
 fig, axs = plt.subplots(2, 5, figsize=(24, 8))
@@ -297,47 +352,41 @@ plt.close(fig)
 
 
 # ---------------------------------------------------------------- 6 LRT
-def lrt_gamma(ya, yb):
-    k = stats.gamma.fit(np.concatenate([ya, yb]), floc=0)[0]  # k comum, MLE na amostra conjunta
-    yb_all = np.concatenate([ya, yb]).mean()
-    w = 2 * k * (len(ya) * np.log(yb_all / ya.mean()) + len(yb) * np.log(yb_all / yb.mean()))
-    return k, w
+def lrt(ya: np.ndarray, yb: np.ndarray, model: str) -> dict:
+    """LRT com parâmetro de forma/variância comum e conhecido.
 
-
-def lrt_normal(ya, yb):
-    # σ² comum: MLE sob H1 (desvios em torno da média de cada grupo)
-    s2 = (((ya - ya.mean()) ** 2).sum() + ((yb - yb.mean()) ** 2).sum()) / (len(ya) + len(yb))
-    w = len(ya) * len(yb) / (len(ya) + len(yb)) * (ya.mean() - yb.mean()) ** 2 / s2
-    return s2, w
-
-
-def loglik_check():
-    """Confere a fórmula fechada de W contra -2(ℓ0 - ℓ1) calculado direto das log-verossimilhanças."""
-    rng = np.random.default_rng(0)
-    ya, yb = rng.gamma(3, 2, 200), rng.gamma(3, 3, 150)
-    k, w = lrt_gamma(ya, yb)
+    Calcula ℓ0 e ℓ1 direto das densidades e confere que a fórmula fechada de W (enunciado, itens 6.1.3 e 6.2.3)
+    é igual a -2(ℓ0 - ℓ1) nos próprios dados.
+    """
     y = np.concatenate([ya, yb])
-    l0 = stats.gamma(k, scale=y.mean() / k).logpdf(y).sum()
-    l1 = stats.gamma(k, scale=ya.mean() / k).logpdf(ya).sum() + stats.gamma(k, scale=yb.mean() / k).logpdf(yb).sum()
-    assert np.isclose(w, -2 * (l0 - l1)), (w, -2 * (l0 - l1))
-    s2, w = lrt_normal(ya, yb)
-    l0 = stats.norm(y.mean(), np.sqrt(s2)).logpdf(y).sum()
-    l1 = stats.norm(ya.mean(), np.sqrt(s2)).logpdf(ya).sum() + stats.norm(yb.mean(), np.sqrt(s2)).logpdf(yb).sum()
-    assert np.isclose(w, -2 * (l0 - l1)), (w, -2 * (l0 - l1))
+    if model == "gamma":
+        par = stats.gamma.fit(y, floc=0)[0]  # k comum: MLE na amostra conjunta
+        ll = lambda x, m: stats.gamma(par, scale=m / par).logpdf(x).sum()  # β̂ = k/ȳ  <=>  scale = ȳ/k
+        w = 2 * par * (len(ya) * np.log(y.mean() / ya.mean()) + len(yb) * np.log(y.mean() / yb.mean()))
+    else:
+        # σ² comum: MLE sob H1 (desvios em torno da média de cada grupo, divididos por n)
+        par = (((ya - ya.mean()) ** 2).sum() + ((yb - yb.mean()) ** 2).sum()) / len(y)
+        ll = lambda x, m: stats.norm(m, np.sqrt(par)).logpdf(x).sum()
+        w = len(ya) * len(yb) / len(y) * (ya.mean() - yb.mean()) ** 2 / par
+    l0 = ll(y, y.mean())
+    l1 = ll(ya, ya.mean()) + ll(yb, yb.mean())
+    assert np.isclose(w, -2 * (l0 - l1)), (model, w, -2 * (l0 - l1))
+    return {"par": par, "ℓ0": l0, "ℓ1": l1, "log Λ": l0 - l1, "W_obs": w}
 
 
-loglik_check()
 crit = stats.chi2.ppf(1 - ALPHA, df=1)
 lrows = []
 for col, (label, model) in VARS.items():
     if model == "binom":
         continue
     ya, yb = (sel.loc[sel.client == c, col].to_numpy() for c in (A, B))
-    par, w = (lrt_gamma if model == "gamma" else lrt_normal)(ya, yb)
-    lrows.append({"variável": label, "modelo": model, "n_A": len(ya), "n_B": len(yb),
+    r = lrt(ya, yb, model)
+    lrows.append({"variável": label, "n_A": len(ya), "n_B": len(yb),
                   "média_A": ya.mean(), "média_B": yb.mean(), "média_conjunta": np.concatenate([ya, yb]).mean(),
-                  "k̂ ou σ̂²": par, "W_obs": w, "χ²_1;0.95": crit, "p-valor": stats.chi2.sf(w, 1),
-                  "decisão": "rejeita H0" if w > crit else "não rejeita H0"})
-md(pd.DataFrame(lrows).set_index("variável"), "lrt_resultados.md", fmt="{:.6g}")
+                  "k̂ ou σ̂²": r["par"], "ℓ0": r["ℓ0"], "ℓ1": r["ℓ1"], "log Λ": r["log Λ"], "W_obs": r["W_obs"],
+                  "p-valor": stats.chi2.sf(r["W_obs"], 1), "decisão": "rejeita H0" if r["W_obs"] > crit else "não rejeita H0"})
+lt = pd.DataFrame(lrows).set_index("variável")
+salvar_tabela(lt, "lrt_resultados.md", fmt="{:.6g}")
+salvar_tabela(lt.drop(columns=["n_A", "n_B", "média_conjunta"]), "corpo_lrt.tex", so_tex=True)
 
 print("ok — figuras em", FIG, "e tabelas em", TAB)

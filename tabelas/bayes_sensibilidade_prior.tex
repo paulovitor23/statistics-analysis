@@ -1,48 +1,28 @@
 \begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{llllll}
 \toprule
-cliente & variável & prior & n & $\hat\theta_{\mathrm{MLE}}$ & $E[\theta\mid \mathrm{dados}]$ \\
+cliente & variável & n & $\hat\theta_{\mathrm{MLE}}$ & prior fraca & prior forte \\
 \midrule
-client01 & Throughput download (Mbps) & fraca & 5 & 0.00419849 & 0.0087021 \\
-client01 & Throughput download (Mbps) & fraca & 333 & 0.00314301 & 0.00314764 \\
-client01 & Throughput download (Mbps) & forte & 5 & 0.00419849 & 0.797575 \\
-client01 & Throughput download (Mbps) & forte & 333 & 0.00314301 & 0.0257634 \\
-client01 & Throughput upload (Mbps) & fraca & 5 & 0.00597745 & 0.00557391 \\
-client01 & Throughput upload (Mbps) & fraca & 333 & 0.00492082 & 0.00492499 \\
-client01 & Throughput upload (Mbps) & forte & 5 & 0.00597745 & 0.601229 \\
-client01 & Throughput upload (Mbps) & forte & 333 & 0.00492082 & 0.0253172 \\
-client01 & RTT download (ms) & fraca & 5 & 159.155 & 152.966 \\
-client01 & RTT download (ms) & fraca & 333 & 45.8456 & 45.8494 \\
-client01 & RTT download (ms) & forte & 5 & 159.155 & 199.932 \\
-client01 & RTT download (ms) & forte & 333 & 45.8456 & 184.623 \\
-client01 & RTT upload (ms) & fraca & 5 & 27.9362 & 28.8452 \\
-client01 & RTT upload (ms) & fraca & 333 & 30.7588 & 30.7712 \\
-client01 & RTT upload (ms) & forte & 5 & 27.9362 & 199.6 \\
-client01 & RTT upload (ms) & forte & 333 & 30.7588 & 177.288 \\
-client01 & Fração de perda & fraca & 5 & 0.00158016 & 0.00179928 \\
-client01 & Fração de perda & fraca & 333 & 0.00580064 & 0.00579876 \\
-client01 & Fração de perda & forte & 5 & 0.00158016 & 0.0846667 \\
-client01 & Fração de perda & forte & 333 & 0.00580064 & 0.00727545 \\
-client08 & Throughput download (Mbps) & fraca & 5 & 0.446266 & 0.605362 \\
-client08 & Throughput download (Mbps) & fraca & 437 & 0.580545 & 0.580555 \\
-client08 & Throughput download (Mbps) & forte & 5 & 0.446266 & 0.968618 \\
-client08 & Throughput download (Mbps) & forte & 437 & 0.580545 & 0.627985 \\
-client08 & Throughput upload (Mbps) & fraca & 5 & 0.169702 & 0.501865 \\
-client08 & Throughput upload (Mbps) & fraca & 437 & 0.43828 & 0.438294 \\
-client08 & Throughput upload (Mbps) & forte & 5 & 0.169702 & 0.962874 \\
-client08 & Throughput upload (Mbps) & forte & 437 & 0.43828 & 0.500569 \\
-client08 & RTT download (ms) & fraca & 5 & 92.5936 & 88.551 \\
-client08 & RTT download (ms) & fraca & 437 & 55.592 & 55.5853 \\
-client08 & RTT download (ms) & forte & 5 & 92.5936 & 199.898 \\
-client08 & RTT download (ms) & forte & 437 & 55.592 & 188.89 \\
-client08 & RTT upload (ms) & fraca & 5 & 93.4984 & 89.9848 \\
-client08 & RTT upload (ms) & fraca & 437 & 41.3161 & 41.3248 \\
-client08 & RTT upload (ms) & forte & 5 & 93.4984 & 199.879 \\
-client08 & RTT upload (ms) & forte & 437 & 41.3161 & 185.645 \\
-client08 & Fração de perda & fraca & 5 & 0.0554061 & 0.0555778 \\
-client08 & Fração de perda & fraca & 437 & 0.0699453 & 0.0699242 \\
-client08 & Fração de perda & forte & 5 & 0.0554061 & 0.1295 \\
-client08 & Fração de perda & forte & 437 & 0.0699453 & 0.0709041 \\
+client01 & Throughput download (Mbps) & 5 & 0{,}00419849 & 0{,}00497479 & 0{,}796814 \\
+client01 & Throughput download (Mbps) & 333 & 0{,}00314301 & 0{,}00314764 & 0{,}0257634 \\
+client01 & Throughput upload (Mbps) & 5 & 0{,}00597745 & 0{,}00627446 & 0{,}60151 \\
+client01 & Throughput upload (Mbps) & 333 & 0{,}00492082 & 0{,}00492499 & 0{,}0253172 \\
+client01 & RTT download (ms) & 5 & 159{,}155 & 145{,}686 & 199{,}971 \\
+client01 & RTT download (ms) & 333 & 45{,}8456 & 45{,}8494 & 184{,}623 \\
+client01 & RTT upload (ms) & 5 & 27{,}9362 & 28{,}857 & 199{,}606 \\
+client01 & RTT upload (ms) & 333 & 30{,}7588 & 30{,}7712 & 177{,}288 \\
+client01 & Fração de perda & 5 & 0{,}00158016 & 0{,}00179928 & 0{,}0846667 \\
+client01 & Fração de perda & 333 & 0{,}00580064 & 0{,}00579876 & 0{,}00727545 \\
+client08 & Throughput download (Mbps) & 5 & 0{,}446266 & 0{,}447548 & 0{,}956068 \\
+client08 & Throughput download (Mbps) & 437 & 0{,}580545 & 0{,}580555 & 0{,}627985 \\
+client08 & Throughput upload (Mbps) & 5 & 0{,}169702 & 0{,}171764 & 0{,}938272 \\
+client08 & Throughput upload (Mbps) & 437 & 0{,}43828 & 0{,}438294 & 0{,}500569 \\
+client08 & RTT download (ms) & 5 & 92{,}5936 & 85{,}0628 & 199{,}95 \\
+client08 & RTT download (ms) & 437 & 55{,}592 & 55{,}5853 & 188{,}89 \\
+client08 & RTT upload (ms) & 5 & 93{,}4984 & 85{,}7933 & 199{,}951 \\
+client08 & RTT upload (ms) & 437 & 41{,}3161 & 41{,}3248 & 185{,}645 \\
+client08 & Fração de perda & 5 & 0{,}0554061 & 0{,}0555778 & 0{,}1295 \\
+client08 & Fração de perda & 437 & 0{,}0699453 & 0{,}0699242 & 0{,}0709041 \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}
