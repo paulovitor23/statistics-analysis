@@ -61,7 +61,7 @@ A segunda execução resolve as referências cruzadas. Pacotes usados: babel, bo
 | **MLE:** Gamma (throughput), Normal (RTT) e Binomial com nₜ=1000 (perda) para client01 e client08 | `tabelas/mle_parametros.{tex,md}`; `figuras/mle_ajuste_<cliente>.png` (histograma + densidade, QQ-plot) |
 | **Bayes:** Gamma–Gamma, Normal–Normal e Beta–Binomial com divisão 70/30 (cronológica e aleatória); preditiva posterior comparada com o teste; sensibilidade à prior | `tabelas/bayes_resultados.{tex,md}`, `tabelas/bayes_sensibilidade_prior.{tex,md}`, `tabelas/bayes_verificacao_mc.{tex,md}` (checagem por Monte Carlo da preditiva); `figuras/bayes_preditiva_vs_teste.png` |
 | **LRT:** throughput (Gamma, k conhecido) e RTT (Normal, σ² conhecida), client01 vs client08, α = 0,05; reporta ℓ₀, ℓ₁, log Λ, W, p-valor com Bonferroni e Mann–Whitney | `tabelas/lrt_resultados.{tex,md}` |
-| **Robustez:** LRT por grupo de servidor (próximos/distantes) e no período comum aos dois clientes; autocorrelação e tamanho de amostra efetivo; efeito de nₜ na perda | `tabelas/lrt_por_grupo_servidor.*`, `tabelas/rtt_acima_200ms.*`, `tabelas/autocorrelacao.*`, `tabelas/bayes_sensibilidade_nt.*` |
+| **Robustez:** RTT mediano por par cliente–servidor; LRT por grupo de servidor (próximos/distantes) e no período comum aos dois clientes; autocorrelação e tamanho de amostra efetivo; efeito de nₜ na perda | `tabelas/lrt_por_grupo_servidor.*`, `tabelas/rtt_acima_200ms*.*`, `tabelas/rtt_mediano_cliente_servidor.*`, `tabelas/autocorrelacao.*`, `tabelas/bayes_sensibilidade_nt.*` |
 
 As tabelas `tabelas/corpo_*.tex` são versões compactas usadas no corpo do `relatorio.tex`. Assim, os números das tabelas do relatório vêm direto do script e não são digitados.
 

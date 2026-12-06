@@ -107,11 +107,13 @@ server07     & 585           & 709           & 9             & 230           & 1
 \end{tabular}
 \end{table}
 
-Os servidores formam \textbf{dois grupos geográficos}:
+Os servidores formam \textbf{dois grupos}, mas a distância é uma propriedade do \textbf{par cliente--servidor}, e não
+só do servidor (tabela de RTT mediano por par no Apêndice~\ref{ap:robustez}):
 \begin{itemize}
-  \item \textbf{01--03 e 07} são próximos (RTT mediano em torno de 10 ms).
-  \item \textbf{04--06} são distantes (RTT em torno de 118 ms) e entregam cerca de $3{,}5\times$ menos vazão.
-        Isso é coerente com o TCP: com mais RTT, a janela leva mais tempo para crescer.
+  \item \textbf{01--03 e 07} são próximos de todos os clientes (RTT mediano entre 4 e 15 ms).
+  \item \textbf{04--06} ficam a $\sim$118 ms de 9 clientes, a $\sim$225 ms dos clientes 10 e 12 e a $\sim$10 ms
+        dos clientes 11 e 13. No agregado, entregam cerca de $3{,}5\times$ menos vazão, o que é coerente com o TCP:
+        com mais RTT, a janela leva mais tempo para crescer.
 \end{itemize}
 A perda média é parecida entre servidores. Mas nos servidores 04--06 a mediana da perda é 0,
 com uma cauda maior ($q_{0,99}$ em torno de 19\%).
@@ -136,13 +138,15 @@ Principais diferenças entre clientes:
 \begin{itemize}
   \item \textbf{Throughput:}
   \begin{itemize}
-    \item Os clientes 01, 02, 03, 04, 06, 07 e 09 chegam perto de 900 Mbps de mediana, o que sugere um acesso gigabit.
+    \item Os clientes 01, 02, 03, 04, 06, 07 e 09 têm mediana entre 800 e 894 Mbps, o que sugere um acesso gigabit.
     \item Os clientes 05, 08 e 10 ficam em torno de 100--220 Mbps.
     \item O client13 é quase constante (desvio de apenas 22 Mbps): um plano limitado a 600 Mbps.
   \end{itemize}
-  \item \textbf{RTT:} a mediana é quase igual para todos (10--15 ms). A cauda depende de quantos testes cada cliente
-        fez contra servidores distantes. Os clientes 10 e 12 têm $q_{0,99}$ acima de 240 ms. Os clientes 11 e 13
-        quase só usaram servidores próximos ($q_{0,99}$ em torno de 20 ms).
+  \item \textbf{RTT:} a mediana é quase igual para todos (10--15 ms). A cauda depende de onde o cliente está em
+        relação aos servidores 04--06. Os clientes 10 e 12 têm $q_{0,99}$ acima de 240 ms porque esses servidores
+        ficam a $\sim$225 ms deles. Os clientes 11 e 13 têm $q_{0,99}$ em torno de 20 ms porque, para eles, os
+        servidores 04--06 também são próximos. Além disso, na primeira semana (01--07/08) os testes contra 04--06
+        de quase todos os clientes subiram de $\sim$118 para $\sim$220 ms, um evento de rede daquele período.
   \item \textbf{Perda:} os clientes 05, 08 e 13 têm perda média acima de 5\%. O client12 quase não perde pacotes
         ($q_{0,99}$ de 0,28\%).
 \end{itemize}
@@ -171,9 +175,10 @@ O que os histogramas e boxplots mostram:
     \item client08: modo em torno de 90 Mbps, outro em torno de 170 Mbps e um grupo em 800--930 Mbps.
   \end{itemize}
   \item \textbf{RTT:} é trimodal, com picos em $\sim$10 ms, $\sim$118 ms e $\sim$220 ms. Os dois primeiros são os
-        servidores próximos e distantes, iguais nos dois clientes. O modo de $\sim$220 ms é quase exclusivo do
-        client08: 45 testes, \textbf{todos entre 01 e 07/08}, antes de o client01 começar a medir
-        (Apêndice~\ref{ap:robustez}). Ele é um evento daquela semana, não uma característica do cliente.
+        servidores próximos e distantes, iguais nos dois clientes. Entre estes dois clientes, o modo de
+        $\sim$220 ms é quase exclusivo do client08: 45 testes, \textbf{todos entre 01 e 07/08}, antes de o client01
+        começar a medir. É o evento de rede da primeira semana, que atingiu quase todos os clientes
+        (Apêndice~\ref{ap:robustez}), e não uma característica do client08.
   \item \textbf{Perda:} o client01 concentra-se em 0. O client08 tem um modo em torno de 3--4\% e outro em torno de 18--20\%.
 \end{itemize}
 
@@ -252,7 +257,7 @@ A tabela completa, com as log-verossimilhanças, está no Apêndice~\ref{ap:mle}
 \begin{itemize}
   \item \textbf{Throughput / Gamma:}
   \begin{itemize}
-    \item $\hat k$ fica perto de 1--2, então a Gamma se aproxima de uma exponencial que espalha massa entre 0 e
+    \item $\hat k$ fica entre 1,1 e 3,5, então a Gamma se aproxima de uma exponencial que espalha massa entre 0 e
           1000 Mbps e não captura nenhum modo.
     \item O QQ-plot tem forma de escada: patamares nos modos ($\sim$90, $\sim$170, $\sim$900 Mbps) e uma cauda
           teórica bem mais longa que a real, porque o throughput é limitado pela capacidade do enlace
@@ -261,13 +266,13 @@ A tabela completa, com as log-verossimilhanças, está no Apêndice~\ref{ap:mle}
   \end{itemize}
   \item \textbf{RTT / Normal:}
   \begin{itemize}
-    \item A Normal ajustada é larga ($\sigma\approx$ 54--67 ms) e põe massa em RTT negativo, o que é fisicamente impossível.
+    \item A Normal ajustada é larga ($\sigma\approx$ 47--67 ms) e põe massa em RTT negativo, o que é fisicamente impossível.
     \item O QQ-plot mostra três patamares (10 / 118 / 220 ms). O ajuste é ruim nas duas caudas.
   \end{itemize}
   \item \textbf{Perda / Binomial:}
   \begin{itemize}
     \item A Binomial$(1000,\hat p)$ tem variância $1000\,p(1-p)$, cerca de 5 para o client01 e 48 para o client08.
-    \item A variância real das contagens é cerca de 280 e 3700: há \textbf{sobredispersão} de 50--75$\times$.
+    \item A variância real das contagens é cerca de 280 e 3700: há \textbf{sobredispersão} de 50--77$\times$.
     \item A pmf é um pico estreito em $1000\hat p$, enquanto os dados têm massa em 0 e cauda até 220.
           O QQ-plot é quase vertical.
     \item Isso indica que $p$ varia de teste para teste e não é constante.
@@ -291,7 +296,7 @@ diferença é pequena ($k$ do download: 2,08 com todos os dados contra 2,03 no t
         entre 0 e 300 ms; um desvio de 100 ms cobre essa faixa sem favorecer valores. A precisão da prior
         ($10^{-4}$) é desprezível frente à dos dados ($n/\sigma^2\approx 0{,}1$).
   \item \textbf{Throughput:} $\beta\sim\mathrm{Gamma}(a_0=1,\ b_0=1)$. Equivale a $\sim$1 pseudo-observação contra
-        $nk\approx$ 400--1100 dos dados. É uma exponencial de cauda longa em $\beta$.
+        $nk\approx$ 680--1200 dos dados no client01 (e $\sim$17\,000--23\,000 no client08). É uma exponencial de cauda longa em $\beta$.
   \item \textbf{Perda:} $p\sim\mathrm{Beta}(1,1)$, uniforme em $[0,1]$, não informativa.
 \end{itemize}
 
@@ -424,7 +429,8 @@ $\theta$ é $\beta$ (throughput, Mbps$^{-1}$), $\mu$ (RTT, ms) ou $p$ (perda).}
 
 \begin{itemize}
   \item \textbf{Os dados são misturas.} Throughput e RTT são determinados principalmente por (i) qual servidor foi
-        usado (perto ou longe) e (ii) o regime de acesso do cliente. Distribuições unimodais (Gamma, Normal)
+        usado e a distância do par cliente--servidor, (ii) o regime de acesso do cliente e (iii) eventos de rede no
+        tempo, como a primeira semana de agosto. Distribuições unimodais (Gamma, Normal)
         acertam a média, que é o que o MLE dessas famílias iguala, mas não a forma.
   \item \textbf{Limitações:}
   \begin{itemize}
@@ -529,8 +535,8 @@ dados (função \texttt{lrt} em \texttt{analise.py}).
 \subsection{Robustez: grupo de servidor e período comum}\label{sec:robustez}
 
 Para separar o efeito do cliente de efeitos de confusão, repetimos os 4 testes em três recortes: só servidores
-próximos, só servidores distantes e só o \textbf{período comum} (a partir de 07/08, quando os dois clientes têm
-dados). Também conferimos o resultado com o teste não paramétrico de Mann--Whitney, que não supõe Gamma nem Normal
+próximos, só servidores distantes e só o \textbf{período comum}. A divisão próximos (01--03, 07) / distantes (04--06)
+vale para este par: os dois veem os servidores 04--06 a $\sim$118 ms (fora da primeira semana). Recortamos o período a partir de 07/08, quando os dois clientes têm dados. Também conferimos o resultado com o teste não paramétrico de Mann--Whitney, que não supõe Gamma nem Normal
 (Apêndice~\ref{ap:robustez}).
 
 \begin{table}[H]\centering
@@ -558,7 +564,8 @@ dados). Também conferimos o resultado com o teste não paramétrico de Mann--Wh
           ($p<0{,}001$), mas em menos de 1 ms (7,2 contra 6,3 ms): uma diferença estatisticamente significativa e
           irrelevante na prática, típica de amostras grandes com variância pequena.
   \end{itemize}
-        Conclusão: o LRT de RTT detectou um \textbf{evento temporal} (a primeira semana de agosto do client08), e não
+        Conclusão: o LRT de RTT detectou um \textbf{evento temporal} (a primeira semana de agosto, observada só no
+        client08 porque o client01 ainda não media), e não
         uma diferença de latência entre os clientes. A explicação ``mistura de servidores'', que considerávamos
         antes, não se sustenta: nos servidores distantes a diferença continua ($p<0{,}001$) enquanto o período não é
         controlado, e desaparece quando ele é.
@@ -636,8 +643,13 @@ numericamente no código. A interpretação e as conclusões foram revisadas pel
 \section{Robustez e dependência}\label{ap:robustez}
 \textit{Autocorrelação de lag 1 e tamanho de amostra efetivo (AR(1)):}\par
 \input{tabelas/autocorrelacao.tex}\par\bigskip
-\textit{Testes com RTT de download acima de 200 ms, por período e grupo de servidor:}\par
-\input{tabelas/rtt_acima_200ms.tex}
+\textit{RTT de download mediano (ms) por par cliente--servidor:}\par
+\input{tabelas/rtt_mediano_cliente_servidor.tex}\par\bigskip
+\textit{client01 e client08: testes com RTT de download acima de 200 ms, por período e grupo de servidor:}\par
+\input{tabelas/rtt_acima_200ms.tex}\par\bigskip
+\textit{Todos os clientes: \% de testes com RTT de download acima de 200 ms, por grupo de servidor e período
+(com poucos testes numa célula, a porcentagem é instável; o client01 tem só 3 testes em 07/08):}\par
+\input{tabelas/rtt_acima_200ms_todos.tex}
 
 \begin{figure}[H]\centering
 \includegraphics[width=.8\linewidth]{figuras/eda_rtt_por_servidor.png}

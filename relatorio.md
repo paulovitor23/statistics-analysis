@@ -55,10 +55,10 @@ Para cada variável calculamos, por cliente e por servidor, média, mediana, var
 | server04–06 | ≈ 200 | ≈ 169 | ≈ 118,5 | ≈ 242 | ≈ 2,2% |
 | server07 | 585 | 709 | 9 | 230 | 1,7% |
 
-Os servidores formam **dois grupos geográficos**:
+Os servidores formam **dois grupos**, mas a distância é uma propriedade do **par cliente–servidor**, e não só do servidor (`tabelas/rtt_mediano_cliente_servidor.md`):
 
-- **01–03 e 07** são próximos (RTT mediano em torno de 10 ms).
-- **04–06** são distantes (RTT em torno de 118 ms) e entregam cerca de 3,5× menos vazão. Isso é coerente com o TCP: com mais RTT, a janela leva mais tempo para crescer.
+- **01–03 e 07** são próximos de todos os clientes (RTT mediano entre 4 e 15 ms).
+- **04–06** ficam a ~118 ms de 9 clientes, a ~225 ms dos clientes 10 e 12 e a ~10 ms dos clientes 11 e 13. No agregado, entregam cerca de 3,5× menos vazão, o que é coerente com o TCP: com mais RTT, a janela leva mais tempo para crescer.
 
 A perda média é parecida entre servidores. Mas nos servidores 04–06 a mediana da perda é 0, com uma cauda maior (q0,99 em torno de 19%).
 
@@ -76,10 +76,10 @@ A perda média é parecida entre servidores. Mas nos servidores 04–06 a median
 Principais diferenças entre clientes:
 
 - **Throughput:**
-  - Os clientes 01, 02, 03, 04, 06, 07 e 09 chegam perto de 900 Mbps de mediana, o que sugere um acesso gigabit.
+  - Os clientes 01, 02, 03, 04, 06, 07 e 09 têm mediana entre 800 e 894 Mbps, o que sugere um acesso gigabit.
   - Os clientes 05, 08 e 10 ficam em torno de 100–220 Mbps.
   - O client13 é quase constante (desvio de apenas 22 Mbps): um plano limitado a 600 Mbps.
-- **RTT:** a mediana é quase igual para todos (10–15 ms). A cauda depende de quantos testes cada cliente fez contra servidores distantes. Os clientes 10 e 12 têm q0,99 acima de 240 ms. Os clientes 11 e 13 quase só usaram servidores próximos (q0,99 em torno de 20 ms).
+- **RTT:** a mediana é quase igual para todos (10–15 ms). A cauda depende de onde o cliente está em relação aos servidores 04–06. Os clientes 10 e 12 têm q0,99 acima de 240 ms porque esses servidores ficam a ~225 ms deles. Os clientes 11 e 13 têm q0,99 em torno de 20 ms porque, para eles, os servidores 04–06 também são próximos. Além disso, na primeira semana (01–07/08) os testes contra 04–06 de quase todos os clientes subiram de ~118 para ~220 ms, um evento de rede daquele período (`tabelas/rtt_acima_200ms_todos.md`).
 - **Perda:** os clientes 05, 08 e 13 têm perda média acima de 5%. O client12 quase não perde pacotes (q0,99 de 0,28%).
 
 ### 3.2 Clientes escolhidos: client01 vs client08
@@ -95,7 +95,7 @@ O que os histogramas e boxplots mostram:
 - **Throughput:** as distribuições são multimodais.
   - client01: modo principal em 880–930 Mbps e um modo em torno de 170 Mbps, que corresponde aos testes contra servidores distantes.
   - client08: modo em torno de 90 Mbps, outro em torno de 170 Mbps e um grupo em 800–930 Mbps.
-- **RTT:** é trimodal, com picos em ~10 ms, ~118 ms e ~220 ms. Os dois primeiros são os servidores próximos e distantes, iguais nos dois clientes. O modo de ~220 ms é quase exclusivo do client08: 45 testes, **todos entre 01 e 07/08**, antes de o client01 começar a medir (`tabelas/rtt_acima_200ms.md`). Ele é um evento daquela semana, não uma característica do cliente.
+- **RTT:** é trimodal, com picos em ~10 ms, ~118 ms e ~220 ms. Os dois primeiros são os servidores próximos e distantes, iguais nos dois clientes. Entre estes dois clientes, o modo de ~220 ms é quase exclusivo do client08: 45 testes, **todos entre 01 e 07/08**, antes de o client01 começar a medir (`tabelas/rtt_acima_200ms.md`). É o evento de rede da primeira semana, que atingiu quase todos os clientes, e não uma característica do client08.
 - **Perda:** o client01 concentra-se em 0. O client08 tem um modo em torno de 3–4% e outro em torno de 18–20%.
 
 ![Scatter RTT x throughput](figuras/eda_scatter_rtt_throughput.png)
@@ -153,15 +153,15 @@ As log-verossimilhanças estão em `tabelas/mle_parametros.md`.
 ![MLE client08](figuras/mle_ajuste_client08.png)
 
 - **Throughput / Gamma:**
-  - k̂ fica perto de 1–2, então a Gamma se aproxima de uma exponencial que espalha massa entre 0 e 1000 Mbps e não captura nenhum modo.
+  - k̂ fica entre 1,1 e 3,5, então a Gamma se aproxima de uma exponencial que espalha massa entre 0 e 1000 Mbps e não captura nenhum modo.
   - O QQ-plot tem forma de escada: patamares nos modos (~90, ~170, ~900 Mbps) e uma cauda teórica bem mais longa que a real, porque o throughput é limitado pela capacidade do enlace (~940 Mbps) e a Gamma não tem esse teto.
   - A média é bem estimada, que é o que o MLE da Gamma garante (k̂/β̂ = ȳ). A forma não é.
 - **RTT / Normal:**
-  - A Normal ajustada é larga (σ ≈ 54–67 ms) e põe massa em RTT negativo, o que é fisicamente impossível.
+  - A Normal ajustada é larga (σ ≈ 47–67 ms) e põe massa em RTT negativo, o que é fisicamente impossível.
   - O QQ-plot mostra três patamares (10 / 118 / 220 ms). O ajuste é ruim nas duas caudas.
 - **Perda / Binomial:**
   - A Binomial(1000, p̂) tem variância 1000·p(1−p), cerca de 5 para o client01 e 48 para o client08.
-  - A variância real das contagens é cerca de 280 e 3700: há **sobredispersão** de 50–75×.
+  - A variância real das contagens é cerca de 280 e 3700: há **sobredispersão** de 50–77×.
   - A pmf é um pico estreito em 1000·p̂, enquanto os dados têm massa em 0 e cauda até 220. O QQ-plot é quase vertical.
   - Isso indica que p varia de teste para teste e não é constante.
 
@@ -174,7 +174,7 @@ As log-verossimilhanças estão em `tabelas/mle_parametros.md`.
 | Modelo | Prior | Hiperparâmetros | Justificativa |
 |---|---|---|---|
 | Normal–Normal (RTT) | μ ~ N(μ₀, τ₀²) | μ₀ = 50 ms, τ₀ = 100 ms | RTTs de Internet ficam tipicamente entre 0 e 300 ms. Um desvio de 100 ms cobre essa faixa sem favorecer valores. A precisão da prior (10⁻⁴) é desprezível frente à dos dados (n/σ² ≈ 0,1). |
-| Gamma–Gamma (throughput) | β ~ Gamma(a₀, b₀) | a₀ = 1, b₀ = 1 | Equivale a ~1 pseudo-observação contra n·k ≈ 400–1100 dos dados. É uma exponencial de cauda longa em β. |
+| Gamma–Gamma (throughput) | β ~ Gamma(a₀, b₀) | a₀ = 1, b₀ = 1 | Equivale a ~1 pseudo-observação contra n·k ≈ 680–1200 dos dados no client01 (e ~17 000–23 000 no client08). É uma exponencial de cauda longa em β. |
 | Beta–Binomial (perda) | p ~ Beta(a₀, b₀) | a₀ = b₀ = 1 | Uniforme em [0,1], não informativa. |
 
 **Likelihoods:** rᵢ | μ ~ N(μ, σ̂²); yᵢ | β ~ Gamma(k̂, β); xₜ | p ~ Binomial(1000, p), com n_tot = 1000·n_treino (333 000 e 437 000 pacotes).
@@ -262,7 +262,7 @@ Para tornar o efeito da prior visível, repetimos o cálculo com só as **n = 5*
 
 ## 5. Discussão e conclusão (parte 1)
 
-- **Os dados são misturas.** Throughput e RTT são determinados principalmente por (i) qual servidor foi usado (perto ou longe) e (ii) o regime de acesso do cliente. Distribuições unimodais (Gamma, Normal) acertam a média, que é o que o MLE dessas famílias iguala, mas não a forma.
+- **Os dados são misturas.** Throughput e RTT são determinados principalmente por (i) qual servidor foi usado e a distância do par cliente–servidor, (ii) o regime de acesso do cliente e (iii) eventos de rede no tempo, como a primeira semana de agosto. Distribuições unimodais (Gamma, Normal) acertam a média, que é o que o MLE dessas famílias iguala, mas não a forma.
 - **Limitações:**
   - A Normal admite RTT negativo e ignora a multimodalidade.
   - A Gamma não tem o teto de capacidade do enlace.
@@ -323,7 +323,7 @@ O código calcula ℓ₀ e ℓ₁ diretamente das log-densidades (`scipy.stats`)
 
 ### 6.4 Robustez: grupo de servidor e período comum
 
-Para separar o efeito do cliente de efeitos de confusão, repetimos os 4 testes em três recortes: só servidores próximos, só servidores distantes e só o **período comum** (a partir de 07/08, quando os dois clientes têm dados). Tabela completa em `tabelas/lrt_por_grupo_servidor.md`.
+Para separar o efeito do cliente de efeitos de confusão, repetimos os 4 testes em três recortes: só servidores próximos, só servidores distantes e só o **período comum** (a partir de 07/08, quando os dois clientes têm dados). A divisão próximos (01–03, 07) / distantes (04–06) vale para este par: os dois veem os servidores 04–06 a ~118 ms (fora da primeira semana). Tabela completa em `tabelas/lrt_por_grupo_servidor.md`.
 
 | recorte | variável | ȲA | ȲB | W_obs | p-valor | decisão |
 |---|---|---|---|---|---|---|
@@ -345,7 +345,7 @@ Para separar o efeito do cliente de efeitos de confusão, repetimos os 4 testes 
   - A diferença vem dos 45 testes do client08 com RTT de ~220 ms, todos entre 01 e 07/08, semana em que o client01 ainda não media. Nos servidores distantes, 34 dos 36 testes do client08 nessa semana estão nesse modo; depois de 07/08, nenhum.
   - Nos servidores próximos, o RTT de download também não difere (p = 0,90). O RTT de upload difere (p < 0,001), mas em menos de 1 ms (7,2 contra 6,3 ms): estatisticamente significativo e irrelevante na prática, típico de amostras grandes com variância pequena.
   
-  Conclusão: o LRT de RTT detectou um **evento temporal** (a primeira semana de agosto do client08), e não uma diferença de latência entre os clientes. A explicação "mistura de servidores", que considerávamos antes, não se sustenta: nos servidores distantes a diferença continua (p < 0,001) enquanto o período não é controlado, e desaparece quando ele é.
+  Conclusão: o LRT de RTT detectou um **evento temporal** (a primeira semana de agosto, observada só no client08 porque o client01 ainda não media), e não uma diferença de latência entre os clientes. A explicação "mistura de servidores", que considerávamos antes, não se sustenta: nos servidores distantes a diferença continua (p < 0,001) enquanto o período não é controlado, e desaparece quando ele é.
 - **Limitações:**
   - O LRT supõe observações IID e o modelo correto. Com dados multimodais, sobredispersos e autocorrelacionados (seção 5), a aproximação χ²₁ de Wilks pode ser imprecisa e os p-valores ficam otimistas; eles devem ser lidos de forma qualitativa. O Mann–Whitney, que não depende do modelo, concorda com o LRT nos 4 testes, mas também supõe independência.
   - Tratar k e σ² como conhecidos (iguais ao MLE) ignora a incerteza desses parâmetros.

@@ -183,6 +183,10 @@ fig.tight_layout()
 fig.savefig(FIG / "eda_serie_temporal.png", dpi=120)
 plt.close(fig)
 
+# RTT mediano por par cliente x servidor: a "distância" é do par, não só do servidor
+salvar_tabela(df.pivot_table(index="client", columns="server", values="rtt_dl_ms", aggfunc="median"),
+              "rtt_mediano_cliente_servidor.md", fmt="{:.0f}")
+
 # boxplots de RTT por servidor (explica a bimodalidade)
 fig, ax = plt.subplots(figsize=(10, 4.5))
 srvs = sorted(df.server.unique())
@@ -477,5 +481,11 @@ salvar_tabela(sel.assign(grupo=np.where(sel.server.isin(DIST), "distantes", "pr�
                          rtt_alto=sel.rtt_dl_ms > 200)
               .groupby(["client", "período", "grupo"]).rtt_alto.agg(testes="size", com_rtt_acima_200ms="sum")
               .reset_index().set_index("client"), "rtt_acima_200ms.md")
+# o mesmo para todos os clientes: separa o evento da 1ª semana (todos) do caso persistente (clientes 10 e 12)
+rt = (df.assign(período=np.where(df.timestamp < "2025-08-08", "01-07/08", "08-30/08"),
+                grupo=np.where(df.server.isin(DIST), "distantes", "próximos"), alto=df.rtt_dl_ms > 200)
+        .groupby(["client", "período", "grupo"]).alto.mean().mul(100).unstack(["período", "grupo"]))
+rt.columns = [f"% >200 ms {g} {p}" for p, g in rt.columns]
+salvar_tabela(rt[sorted(rt.columns)], "rtt_acima_200ms_todos.md", fmt="{:.0f}")
 
 print("ok — figuras em", FIG, "e tabelas em", TAB)
