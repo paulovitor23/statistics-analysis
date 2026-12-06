@@ -1,1 +1,54 @@
 # statistics-analysis
+
+Projeto final de **COE241 / COS868 — Probabilidade e Estatística** (2026/2): análise das medições de Internet do **M-Lab NDT**. Inclui:
+
+- análise exploratória (EDA);
+- ajuste dos modelos por Máxima Verossimilhança (MLE);
+- inferência Bayesiana com priors conjugadas;
+- testes de razão de verossimilhança (LRT).
+
+## Estrutura
+
+```
+.
+├── analise.py          # script único: EDA → MLE → Bayes → LRT
+├── relatorio.md        # relatório final (partes 1 e 2)
+├── requirements.txt    # dependências Python
+├── data/
+│   └── ndt_tests_corrigido.csv   # dataset (7087 testes, 13 clientes, 7 servidores, ago/2025)
+├── figuras/            # gráficos gerados pelo script
+└── tabelas/            # tabelas Markdown geradas pelo script
+```
+
+## Como rodar
+
+Requer Python 3.9 ou mais recente.
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/pip install -r requirements.txt
+```
+
+```bash
+.venv/bin/python analise.py
+```
+
+Os resultados são determinísticos: a única parte aleatória é a divisão treino/teste aleatória, que usa `random_state=42`. Rodar de novo gera as mesmas figuras e tabelas.
+
+## O que o script faz
+
+| Etapa | Saída |
+|---|---|
+| **EDA:** média, mediana, variância, desvio e quantis 0,9/0,95/0,99 por cliente e por servidor; quantis baixos (0,01/0,05/0,1) de throughput | `tabelas/eda_*.md`; `figuras/eda_*.png` (histogramas, boxplots, scatters, série temporal) |
+| **MLE:** Gamma (throughput), Normal (RTT) e Binomial com nₜ=1000 (perda) para client01 e client08 | `tabelas/mle_parametros.md`; `figuras/mle_ajuste_<cliente>.png` (histograma + densidade, QQ-plot) |
+| **Bayes:** Gamma–Gamma, Normal–Normal e Beta–Binomial com divisão 70/30 (cronológica e aleatória); preditiva posterior comparada com o teste; sensibilidade à prior | `tabelas/bayes_resultados.md`, `tabelas/bayes_sensibilidade_prior.md`; `figuras/bayes_preditiva_vs_teste.png` |
+| **LRT:** throughput (Gamma, k conhecido) e RTT (Normal, σ² conhecida), client01 vs client08, α = 0,05 | `tabelas/lrt_resultados.md` |
+
+Para trocar os clientes analisados, altere as constantes `A` e `B` no topo de `analise.py`. Também ficam lá `N_T`, o número de pacotes por teste, e `ALPHA`, o nível de significância.
+
+## Unidades
+
+O script converte o throughput de bit/s para **Mbps**, o RTT de segundos para **ms** e a perda de percentual para **fração em [0,1]**. Os parâmetros estimados (por exemplo, β da Gamma) estão nessas unidades.
