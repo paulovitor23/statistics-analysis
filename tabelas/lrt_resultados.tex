@@ -1,12 +1,12 @@
 \begin{adjustbox}{max width=\linewidth}
-\begin{tabular}{lllllllllllll}
+\begin{tabular}{lllllllllllllll}
 \toprule
-variável & $n_A$ & $n_B$ & $\bar Y_A$ & $\bar Y_B$ & $\bar Y$ & $\hat k$ ou $\hat\sigma^2$ & $\ell_0$ & $\ell_1$ & $\log\Lambda$ & $W_{\mathrm{obs}}$ & p-valor & decisão \\
+variável & $n_A$ & $n_B$ & $\bar Y_A$ & $\bar Y_B$ & $\bar Y$ & $\hat k$ ou $\hat\sigma^2$ & $\ell_0$ & $\ell_1$ & $\log\Lambda$ & $W_{\mathrm{obs}}$ & p-valor & decisão & p Bonferroni & p Mann-Whitney \\
 \midrule
-Throughput download (Mbps) & 476 & 625 & 650{,}329 & 233{,}89 & 413{,}931 & 1{,}08978 & -7732{,}77 & -7578{,}31 & -154{,}458 & 308{,}915 & $3{,}76274\times10^{-69}$ & rejeita $H_0$ \\
-Throughput upload (Mbps) & 476 & 625 & 714{,}05 & 225{,}899 & 436{,}943 & 1{,}19638 & -7784{,}32 & -7570{,}72 & -213{,}596 & 427{,}193 & $6{,}63643\times10^{-95}$ & rejeita $H_0$ \\
-RTT download (ms) & 476 & 625 & 44{,}8971 & 54{,}4194 & 50{,}3026 & 3817{,}6 & -6105{,}64 & -6102{,}43 & -3{,}20897 & 6{,}41794 & 0{,}0112973 & rejeita $H_0$ \\
-RTT upload (ms) & 476 & 625 & 31{,}305 & 40{,}7769 & 36{,}6819 & 3124{,}44 & -5996{,}01 & -5992{,}13 & -3{,}8795 & 7{,}759 & 0{,}00534454 & rejeita $H_0$ \\
+Throughput download (Mbps) & 476 & 625 & 650{,}329 & 233{,}89 & 413{,}931 & 1{,}08978 & -7732{,}77 & -7578{,}31 & -154{,}458 & 308{,}915 & $3{,}76274\times10^{-69}$ & rejeita $H_0$ & $1{,}5051\times10^{-68}$ & $3{,}96307\times10^{-99}$ \\
+Throughput upload (Mbps) & 476 & 625 & 714{,}05 & 225{,}899 & 436{,}943 & 1{,}19638 & -7784{,}32 & -7570{,}72 & -213{,}596 & 427{,}193 & $6{,}63643\times10^{-95}$ & rejeita $H_0$ & $2{,}65457\times10^{-94}$ & $5{,}19172\times10^{-131}$ \\
+RTT download (ms) & 476 & 625 & 44{,}8971 & 54{,}4194 & 50{,}3026 & 3817{,}6 & -6105{,}64 & -6102{,}43 & -3{,}20897 & 6{,}41794 & 0{,}0112973 & rejeita $H_0$ & 0{,}0451893 & 0{,}00440402 \\
+RTT upload (ms) & 476 & 625 & 31{,}305 & 40{,}7769 & 36{,}6819 & 3124{,}44 & -5996{,}01 & -5992{,}13 & -3{,}8795 & 7{,}759 & 0{,}00534454 & rejeita $H_0$ & 0{,}0213782 & $3{,}39236\times10^{-5}$ \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}
