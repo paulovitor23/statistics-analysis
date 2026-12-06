@@ -1,5 +1,7 @@
 # Projeto COE241/COS868 — Análise estatística de medições M-Lab NDT
 
+**Autores:** Paulo Vitor Doederlein e Erik Queiroz
+
 Todos os números deste relatório são gerados por `analise.py` (`python3 analise.py`). As tabelas completas ficam em `tabelas/` e as figuras em `figuras/`.
 
 ---
@@ -103,7 +105,7 @@ A relação é inversa e não linear, como prevê o TCP (vazão ∝ janela/RTT).
 
 ![Série temporal](figuras/eda_serie_temporal.png)
 
-A série temporal revela uma **mudança de regime no client08 por volta de 20/08**. O throughput sobe de ~90 para ~550 Mbps e a perda cai de ~8% para <1%, provavelmente por troca de plano ou de equipamento. O client01 fica estável o mês todo. Isso é importante para a divisão treino/teste (Seção 4.2).
+A série temporal revela uma **mudança de regime no client08 em 21/08** (primeiro teste rápido às 19h53). O throughput sobe de ~90 para ~550 Mbps e a perda cai de ~8% para <1%, provavelmente por troca de plano ou de equipamento. O client01 fica estável o mês todo. Isso é importante para a divisão treino/teste (Seção 4.2).
 
 ### 3.3 Modelos candidatos
 
@@ -160,7 +162,7 @@ As log-verossimilhanças estão em `tabelas/mle_parametros.md`.
 
 ### 4.2 Inferência Bayesiana
 
-**Divisão treino/teste:** 70% / 30% em **ordem cronológica** dentro de cada cliente (client01: 333/143; client08: 437/188), porque o enunciado fala em prever o "período de teste". Os parâmetros "conhecidos" da likelihood (σ² na Normal, k na Gamma) são os MLE do treino, para não vazar informação do teste. Como comparação, repetimos tudo com uma **divisão aleatória** (semente 42).
+**Divisão treino/teste:** 70% / 30% em **ordem cronológica** dentro de cada cliente (client01: 333/143; client08: 437/188), porque o enunciado fala em prever o "período de teste". Os parâmetros "conhecidos" da likelihood (σ² na Normal, k na Gamma) são os MLE do treino, para não vazar informação do teste. **Isso difere do enunciado**, que manda usar o σ̂² e o k̂ da Seção 3.2 (estimados com todos os dados). Escolhemos o treino porque, com os dados completos, o parâmetro fixo já "conhece" o período de teste e a comparação preditiva deixa de ser uma previsão de verdade. Para o client01 a diferença é pequena (k do download: 2,08 com todos os dados contra 2,03 no treino); para o client08 é grande (1,14 contra 52,1), porque o conjunto completo mistura os dois regimes. Como comparação, repetimos tudo com uma **divisão aleatória** (semente 42).
 
 **Priors (fracamente informativas):**
 
@@ -209,8 +211,8 @@ As log-verossimilhanças estão em `tabelas/mle_parametros.md`.
   - As médias preditivas acertam o teste com erro de até ~7% em throughput e RTT.
   - A variância preditiva de throughput superestima a real (206 677 contra 117 315), porque a Gamma com k pequeno tem cauda mais pesada que os dados.
   - Para a perda, a média preditiva (0,58%) fica próxima da observada (0,39%). Mas a variância preditiva Beta-Binomial é ~15× menor que a real, reflexo direto da sobredispersão.
-- **client08 (mudança de regime):** a previsão de throughput e perda falha. O treino (01–17/08) é todo do regime "lento", com ~90 Mbps e 7% de perda; o teste é do regime "rápido", com ~560 Mbps e 0,6% de perda. Há dois problemas:
-  1. Com k fixo em 1138 no treino (o treino é quase unimodal em ~90 Mbps), a preditiva fica muito concentrada (variância 155) e não cobre o teste.
+- **client08 (mudança de regime):** a previsão de throughput e perda falha. O treino (01–21/08) é todo do regime "lento" (nenhum teste acima de 400 Mbps), com ~90 Mbps e 7% de perda; o teste é do regime "rápido", com ~560 Mbps e 0,6% de perda. Há dois problemas:
+  1. O k estimado no treino é alto (52,1 no download e 40,2 no upload), porque o treino é quase unimodal em ~90 Mbps. Com esse k fixo, a preditiva fica muito concentrada (variância 155) e não cobre o teste.
   2. Nenhum modelo IID prevê uma quebra estrutural.
   
   O RTT, que não depende do plano, continua bem previsto (55,6 contra 51,7 ms).
@@ -321,6 +323,6 @@ Usamos o **Claude Code** (Anthropic) como assistente de programação para:
 - gerar as tabelas e figuras;
 - montar o rascunho deste relatório.
 
-Os resultados numéricos vêm da execução do script, e as derivações das estatísticas de teste foram verificadas numericamente no código. A interpretação e as conclusões foram revisadas pelo autor.
+Os resultados numéricos vêm da execução do script, e as derivações das estatísticas de teste foram verificadas numericamente no código. A interpretação e as conclusões foram revisadas pelos autores.
 
-**Código:** `<inserir link do repositório>` (arquivo `analise.py`, que gera todas as tabelas em `tabelas/` e figuras em `figuras/`).
+**Código:** <https://github.com/paulovitor23/statistics-analysis> (arquivo `analise.py`, que gera todas as tabelas em `tabelas/` e figuras em `figuras/`).

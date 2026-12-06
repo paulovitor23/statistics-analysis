@@ -52,8 +52,6 @@ pdflatex relatorio.tex && pdflatex relatorio.tex
 
 A segunda execução resolve as referências cruzadas. Pacotes usados: babel, booktabs, adjustbox, float, amsmath e hyperref (todos vêm no TeX Live completo).
 
-Antes de entregar, preencha `[Seu nome]` e `[inserir link do repositório]` no `relatorio.tex`.
-
 ## O que o script faz
 
 | Etapa | Saída |

@@ -16,7 +16,7 @@
 
 \title{Análise estatística de medições M-Lab NDT\\[2pt]
 \large COE241/COS868 --- Probabilidade e Estatística --- Projeto do Curso}
-\author{[Seu nome]}
+\author{Paulo Vitor Doederlein \and Erik Queiroz}
 \date{\today}
 
 \begin{document}
@@ -180,7 +180,7 @@ A relação é inversa e não linear, como prevê o TCP (vazão $\propto$ janela
 \caption{Mediana móvel de throughput e perda ao longo de agosto/2025.}
 \end{figure}
 
-A série temporal revela uma \textbf{mudança de regime no client08 por volta de 20/08}. O throughput sobe de
+A série temporal revela uma \textbf{mudança de regime no client08 em 21/08} (primeiro teste rápido às 19h53). O throughput sobe de
 $\sim$90 para $\sim$550 Mbps e a perda cai de $\sim$8\% para $<1\%$, provavelmente por troca de plano ou de
 equipamento. O client01 fica estável o mês todo. Isso é importante para a divisão treino/teste
 (Seção~\ref{sec:bayes}).
@@ -264,7 +264,11 @@ A tabela completa, com as log-verossimilhanças, está no Apêndice~\ref{ap:mle}
 \paragraph{Divisão treino/teste.} Usamos 70\%/30\% em \textbf{ordem cronológica} dentro de cada cliente
 (client01: 333/143; client08: 437/188), porque o enunciado fala em prever o ``período de teste''.
 Os parâmetros ``conhecidos'' da likelihood ($\sigma^2$ na Normal, $k$ na Gamma) são os MLE do treino, para não
-vazar informação do teste. Como comparação, repetimos tudo com uma \textbf{divisão aleatória} (semente 42).
+vazar informação do teste. \textbf{Isso difere do enunciado}, que manda usar o $\hat\sigma^2$ e o $\hat k$ da
+Seção~3.2 (estimados com todos os dados). Escolhemos o treino porque, com os dados completos, o parâmetro fixo já
+``conhece'' o período de teste e a comparação preditiva deixa de ser uma previsão de verdade. Para o client01 a
+diferença é pequena ($k$ do download: 2,08 com todos os dados contra 2,03 no treino); para o client08 é grande
+(1,14 contra 52,1), porque o conjunto completo mistura os dois regimes. Como comparação, repetimos tudo com uma \textbf{divisão aleatória} (semente 42).
 
 \paragraph{Priors (fracamente informativas).}
 \begin{itemize}
@@ -334,11 +338,11 @@ A tabela completa, incluindo a divisão aleatória, está no Apêndice~\ref{ap:b
     \item Para a perda, a média preditiva (0,58\%) fica próxima da observada (0,39\%). Mas a variância preditiva
           Beta-Binomial é $\sim$15$\times$ menor que a real, reflexo direto da sobredispersão.
   \end{itemize}
-  \item \textbf{client08 (mudança de regime):} a previsão de throughput e perda falha. O treino (01--17/08) é todo
+  \item \textbf{client08 (mudança de regime):} a previsão de throughput e perda falha. O treino (01--21/08, nenhum teste acima de 400 Mbps) é todo
         do regime ``lento'', com $\sim$90 Mbps e 7\% de perda; o teste é do regime ``rápido'', com $\sim$560 Mbps
         e 0,6\% de perda. Há dois problemas:
   \begin{enumerate}
-    \item Com $k$ fixo em 1138 no treino (o treino é quase unimodal em $\sim$90 Mbps), a preditiva fica muito
+    \item O $k$ estimado no treino é alto (52,1 no download e 40,2 no upload), porque o treino é quase unimodal em $\sim$90 Mbps. Com esse $k$ fixo, a preditiva fica muito
           concentrada (variância 155) e não cobre o teste.
     \item Nenhum modelo IID prevê uma quebra estrutural.
   \end{enumerate}
@@ -514,9 +518,9 @@ Usamos o \textbf{Claude Code} (Anthropic) como assistente de programação para:
   \item montar o rascunho deste relatório.
 \end{itemize}
 Os resultados numéricos vêm da execução do script, e as derivações das estatísticas de teste foram verificadas
-numericamente no código. A interpretação e as conclusões foram revisadas pelo autor.
+numericamente no código. A interpretação e as conclusões foram revisadas pelos autores.
 
-\noindent\textbf{Código:} [inserir link do repositório]
+\noindent\textbf{Código:} \url{https://github.com/paulovitor23/statistics-analysis}
 
 \appendix
 \section{Tabelas completas da EDA}\label{ap:eda}
