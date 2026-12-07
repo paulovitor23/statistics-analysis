@@ -49,8 +49,16 @@ TEX_HEAD = {  # cabeçalhos com símbolos matemáticos -> LaTeX
     "n_efetivo": r"$n_{\mathrm{ef}}$", "n_t": "$n_t$", "p_ef": r"p-valor$_{\mathrm{ef}}$",
     "IC95_inf": r"IC 95\% inf.", "IC95_sup": r"IC 95\% sup.", "E[p|dados]": r"$E[p\mid\mathrm{dados}]$",
     "com_rtt_acima_200ms": "RTT $>$ 200 ms", "mediana_A": r"mediana$_A$", "mediana_B": r"mediana$_B$",
-    "par_3.2": r"parâmetro (Seção 3.2)", "par_treino": "parâmetro (treino)", "E_pred_3.2": r"$E[\mathrm{pred}]$ (3.2)",
-    "Var_pred_3.2": r"Var[pred] (3.2)", "E_pred_treino": r"$E[\mathrm{pred}]$ (treino)", "Var_pred_treino": r"Var[pred] (treino)",
+    "par_3.2": r"$k$/$\sigma^2$ (3.2)", "par_treino": r"$k$/$\sigma^2$ (treino)", "E_pred_3.2": r"$E[\mathrm{pred}]$",
+    "Var_pred_3.2": r"Var (3.2)", "E_pred_treino": r"$E[\mathrm{pred}]$ (treino)", "Var_pred_treino": r"Var (treino)",
+}
+
+
+CURTO = {  # rótulos curtos nas tabelas LaTeX, para as tabelas largas caberem na página com letra legível
+    "Throughput download (Mbps)": "Thr. down (Mbps)", "Throughput upload (Mbps)": "Thr. up (Mbps)",
+    "RTT download (ms)": "RTT down (ms)", "RTT upload (ms)": "RTT up (ms)", "Fração de perda": "Perda (fração)",
+    "download_throughput_bps": "thr. down (bit/s)", "upload_throughput_bps": "thr. up (bit/s)",
+    "rtt_download_sec": "RTT down (s)", "rtt_upload_sec": "RTT up (s)", "packet_loss_percent": "perda (%)",
 }
 
 
@@ -58,6 +66,7 @@ def _tex(s: str) -> str:
     """Converte uma célula/número em LaTeX: notação científica, vírgula decimal e escape fora do modo matemático."""
     if s in TEX_HEAD:
         return TEX_HEAD[s]
+    s = CURTO.get(s, s)
     if s == "nan":
         return "--"
     s = re.sub(r"([-\d.]+)e([+-])0*(\d+)", lambda m: rf"${m[1]}\times10^{{{'-' if m[2] == '-' else ''}{m[3]}}}$", s)
@@ -77,7 +86,8 @@ def salvar_tabela(d: pd.DataFrame, nome: str, fmt="{:.4g}", so_tex=False):
         lines += ["| " + " | ".join(r) + " |" for r in cells]
         (TAB / f"{nome}.md").write_text("\n".join(lines) + "\n")
     # adjustbox só reduz tabelas largas; as estreitas ficam no tamanho normal
-    tex = [r"\begin{adjustbox}{max width=\linewidth}", r"\begin{tabular}{" + "l" * len(d.columns) + "}", r"\toprule",
+    # 1% de folga na largura evita aviso de "overfull" por arredondamento
+    tex = [r"\noindent", r"\begin{adjustbox}{max width=0.99\linewidth}", r"\begin{tabular}{" + "l" * len(d.columns) + "}", r"\toprule",
            " & ".join(_tex(str(c)) for c in d.columns) + r" \\", r"\midrule"]
     tex += [" & ".join(_tex(c) for c in r) + r" \\" for r in cells]
     tex += [r"\bottomrule", r"\end{tabular}", r"\end{adjustbox}"]
@@ -111,7 +121,8 @@ df = pd.read_csv(ROOT / "data" / "ndt_tests_corrigido.csv")
 df["timestamp"] = pd.to_datetime(df["timestamp"])
 # o dataset marca testes que falharam com -1 (ou RTT -0,001 s): nenhuma dessas grandezas pode ser negativa
 invalid = (df[RAW_COLS] < 0).any(axis=1)
-removidas = df.loc[invalid, ["timestamp", *RAW_COLS, "client", "server"]].set_index("timestamp")
+removidas = df.loc[invalid, ["timestamp", *RAW_COLS, "client", "server"]].assign(
+    timestamp=lambda d: d.timestamp.dt.strftime("%d/%m %H:%M")).set_index("timestamp")
 N_BRUTO = len(df)
 num("Bruto", N_BRUTO, ",d")
 num("Removidas", int(invalid.sum()), "d")
@@ -456,7 +467,8 @@ bt = pd.DataFrame(brows).set_index("cliente")
 salvar_tabela(bt, "bayes_resultados", fmt="{:.6g}")
 salvar_tabela(pd.DataFrame(mrows).set_index("cliente"), "bayes_verificacao_mc", fmt="{:.4g}")
 pt = pd.DataFrame(prows).set_index("cliente")
-salvar_tabela(pt, "bayes_param_conhecido", fmt="{:.4g}")
+salvar_tabela(pt.drop(columns="E_pred_treino"), "bayes_param_conhecido", fmt="{:.4g}")  # E_pred não muda (texto)
+assert np.allclose(pt["E_pred_3.2"], pt["E_pred_treino"], rtol=1e-3)
 num("ErroMC", 100 * max(max(r["erro_rel_média"], r["erro_rel_var"]) for r in mrows), ".1f")
 
 fmt_post = {"normal": lambda r: rf"$\mu_n={r.mu_n:.2f}$; $\tau_n^2={r.tau2_n:.2f}$",
@@ -641,8 +653,7 @@ num("WefThrMin", dt.loc[[VARS[c][0] for c in ("dl_mbps", "ul_mbps")], "W_ef"].mi
 
 # --- robustez: mesmo LRT por grupo de servidor e no período comum aos dois clientes
 INICIO_COMUM = sel.groupby("client").timestamp.min().max()
-GRUPOS = {"próximos (01-03, 07)": ~sel.dist, "distantes (04-06)": sel.dist,
-          "período comum (todos os servidores)": sel.timestamp >= INICIO_COMUM}
+GRUPOS = {"próximos": ~sel.dist, "distantes": sel.dist, "período comum": sel.timestamp >= INICIO_COMUM}
 grows = []
 for gname, mask in GRUPOS.items():
     g = sel[mask]
@@ -653,14 +664,16 @@ for gname, mask in GRUPOS.items():
                       "média_A": ya.mean(), "média_B": yb.mean(), "mediana_A": np.median(ya), "mediana_B": np.median(yb),
                       "W_obs": r["W_obs"], "p-valor": stats.chi2.sf(r["W_obs"], 1), "decisão": decide(r["W_obs"])})
 gt = pd.DataFrame(grows).set_index(["grupo", "variável"])
-salvar_tabela(gt.reset_index("variável"), "lrt_por_grupo_servidor", fmt="{:.4g}")
+salvar_tabela(gt.reset_index("variável"), "lrt_por_grupo_servidor", fmt="{:.4g}")  # completa (apêndice)
+salvar_tabela(gt.reset_index("variável")[["variável", "média_A", "média_B", "W_obs", "p-valor", "decisão"]],
+              "corpo_lrt_grupo", fmt="{:.3g}", so_tex=True)
 G = lambda grupo, col: gt.loc[(grupo, VARS[col][0])]
-num("PComumDl", G("período comum (todos os servidores)", "rtt_dl_ms")["p-valor"], ".2f")
-num("PComumUl", G("período comum (todos os servidores)", "rtt_ul_ms")["p-valor"], ".2f")
-num("PProxDl", G("próximos (01-03, 07)", "rtt_dl_ms")["p-valor"], ".2f")
-r = G("próximos (01-03, 07)", "rtt_ul_ms"); num("ProxUlA", r["média_A"], ".1f"); num("ProxUlB", r["média_B"], ".1f")
+num("PComumDl", G("período comum", "rtt_dl_ms")["p-valor"], ".2f")
+num("PComumUl", G("período comum", "rtt_ul_ms")["p-valor"], ".2f")
+num("PProxDl", G("próximos", "rtt_dl_ms")["p-valor"], ".2f")
+r = G("próximos", "rtt_ul_ms"); num("ProxUlA", r["média_A"], ".1f"); num("ProxUlB", r["média_B"], ".1f")
 assert r["p-valor"] < 0.001 and abs(r["média_A"] - r["média_B"]) < 1  # texto: significativo, mas < 1 ms
-assert G("distantes (04-06)", "rtt_dl_ms")["p-valor"] < 0.001
+assert G("distantes", "rtt_dl_ms")["p-valor"] < 0.001
 assert all((G(g, c)["p-valor"] < ALPHA) for g in GRUPOS for c in ("dl_mbps", "ul_mbps"))  # throughput: sempre rejeita
 
 per = np.where(sel.timestamp >= INICIO_COMUM, "período comum", "antes do client01")

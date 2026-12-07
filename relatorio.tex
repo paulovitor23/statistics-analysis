@@ -11,10 +11,13 @@
 \usepackage{booktabs}
 \usepackage{adjustbox}
 \usepackage{float}
+\usepackage{pdflscape}  % tabelas largas do apêndice em página deitada
 \usepackage{hyperref}
 
 \input{tabelas/numeros.tex}
 \newcommand{\Yb}{\bar Y}
+% título + tabela do apêndice numa minipage, para não ficarem em páginas diferentes
+\newcommand{\bloco}[2]{\par\noindent\begin{minipage}{\linewidth}\textit{#1}\par\input{#2}\end{minipage}\par\bigskip}
 
 \title{Análise estatística de medições M-Lab NDT\\[2pt]
 \large COE241/COS868 --- Probabilidade e Estatística --- Projeto do Curso}
@@ -44,6 +47,7 @@ lidas das figuras.
 \section{Descrição do dataset}
 
 \begin{table}[H]\centering
+\begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{llll}
 \toprule
 Variável & Coluna original & Unidade original & Unidade usada \\
@@ -55,6 +59,7 @@ RTT upload          & \texttt{rtt\_upload\_sec}          & s     & ms \\
 Perda               & \texttt{packet\_loss\_percent}     & \%    & fração em $[0,1]$ ($\div 100$) \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{itemize}
@@ -162,7 +167,7 @@ O que os histogramas e boxplots mostram:
           que corresponde aos testes contra servidores distantes.
     \item client08: modo em torno de 90 Mbps, outro em torno de 170 Mbps e um grupo em 800--930 Mbps.
   \end{itemize}
-  \item \textbf{RTT:} é trimodal, com picos em $\sim$10 ms, $\sim$118 ms e $\sim$220 ms. Os dois primeiros são os
+  \item \textbf{RTT:} é trimodal, com picos em $\sim$10 ms, $\sim$\numDistNormal{} ms e $\sim$220 ms. Os dois primeiros são os
         servidores próximos e distantes, iguais nos dois clientes. Entre estes dois clientes, o modo de
         $\sim$220 ms é quase exclusivo do client08: \numAltoB{} testes, \textbf{todos entre 01 e 07/08}, antes de o
         client01 começar a medir. É o evento de rede da primeira semana, e não uma característica do client08.
@@ -175,7 +180,7 @@ O que os histogramas e boxplots mostram:
 \end{figure}
 
 O scatter de RTT $\times$ throughput mostra \textbf{aglomerados bem separados}: servidores próximos com RTT baixo e
-throughput alto; servidores 04--06 com RTT de $\sim$118 ms e throughput de cerca de 170 Mbps; e o grupo de
+throughput alto; servidores 04--06 com RTT de $\sim$\numDistNormal{} ms e throughput de cerca de 170 Mbps; e o grupo de
 $\sim$220 ms, com throughput ainda menor. A relação é inversa e não linear, como prevê o TCP
 (vazão $\propto$ janela/RTT).
 
@@ -216,7 +221,7 @@ parte Bayesiana e para o LRT, e discutimos as limitações na Seção~\ref{sec:d
 \begin{itemize}
   \item \textbf{Gamma} (shape $k$, rate $\beta$): o MLE de $k$ não tem forma fechada. Ele resolve
         $\log k-\psi(k)=\log\bar y-\frac1n\sum\log y_i$, e daí $\hat\beta=\hat k/\bar y$.
-        Resolvido numericamente com \texttt{scipy.stats.gamma.fit(floc=0)}.
+        Resolvido numericamente com a função \texttt{gamma.fit} do SciPy, fixando a locação em 0.
   \item \textbf{Normal:} $\hat\mu=\bar y$ e $\hat\sigma^2=\frac1n\sum(y_i-\bar y)^2$, com divisor $n$ e não $n-1$.
   \item \textbf{Binomial}$(1000,p)$: $\hat p=\sum x_t/(n\cdot 1000)$, com as mesmas contagens $x_t$ usadas na
         verossimilhança.
@@ -254,7 +259,7 @@ A tabela completa, com as log-verossimilhanças, está no Apêndice~\ref{ap:mle}
   \begin{itemize}
     \item A Normal ajustada é larga ($\sigma$ entre \numSigMin{} e \numSigMax{} ms) e põe massa em RTT negativo, o
           que é fisicamente impossível.
-    \item O QQ-plot mostra três patamares (10 / 118 / 220 ms). O ajuste é ruim nas duas caudas.
+    \item O QQ-plot mostra três patamares (10 / \numDistNormal{} / 220 ms). O ajuste é ruim nas duas caudas.
   \end{itemize}
   \item \textbf{Perda / Binomial:}
   \begin{itemize}
@@ -362,7 +367,8 @@ $a_n>2$ na Gamma--Gamma, condição para a média e a variância preditivas exis
 \paragraph{Parâmetro conhecido: Seção 3.2 vs treino.}
 
 \begin{table}[H]\centering
-\caption{Preditiva com o parâmetro conhecido ($k$ ou $\sigma^2$) da Seção 3.2 (todos os dados) e só do treino.}
+\caption{Preditiva com o parâmetro conhecido ($k$ ou $\sigma^2$) da Seção 3.2 (todos os dados) e só do treino. A
+média preditiva é a mesma nos dois casos (diferença $<0{,}1\%$, conferida pelo script).}
 \label{tab:parconhecido}
 \input{tabelas/bayes_param_conhecido.tex}
 \end{table}
@@ -480,10 +486,10 @@ onde $C$ não depende de $\beta$. Derivando, $\hat\beta=k/\bar y$.
     \qquad \ell_0=nk\log\frac{k}{\Yb}-nk+C .
   \]
   \item \textbf{Sob $H_1$} ($\beta_A\neq\beta_B$): $\hat\beta_A=k/\Yb_A$, $\hat\beta_B=k/\Yb_B$ e
-  \[
-    L_1=\prod_{i\in A}\frac{\hat\beta_A^k}{\Gamma(k)}y_i^{k-1}e^{-\hat\beta_A y_i}\prod_{i\in B}\frac{\hat\beta_B^k}{\Gamma(k)}y_i^{k-1}e^{-\hat\beta_B y_i},
-    \qquad \ell_1=n_Ak\log\frac{k}{\Yb_A}-n_Ak+n_Bk\log\frac{k}{\Yb_B}-n_Bk+C .
-  \]
+  \begin{align*}
+    L_1&=\prod_{i\in A}\frac{\hat\beta_A^k}{\Gamma(k)}y_i^{k-1}e^{-\hat\beta_A y_i}\prod_{i\in B}\frac{\hat\beta_B^k}{\Gamma(k)}y_i^{k-1}e^{-\hat\beta_B y_i},\\
+    \ell_1&=n_Ak\log\frac{k}{\Yb_A}-n_Ak+n_Bk\log\frac{k}{\Yb_B}-n_Bk+C .
+  \end{align*}
   \item Como $n=n_A+n_B$, os termos $-nk$ e $C$ se cancelam:
   \[
     -2\log\Lambda=-2(\ell_0-\ell_1)=-2k\Big[n_A\log\frac{\Yb_A}{\Yb}+n_B\log\frac{\Yb_B}{\Yb}\Big]
@@ -558,9 +564,11 @@ dados. Também conferimos o resultado principal com o teste não paramétrico de
 Normal (Apêndice~\ref{ap:robustez}).
 
 \begin{table}[H]\centering
-\caption{LRT client01 vs client08 por recorte ($k$/$\sigma^2$ comum reestimado em cada recorte).}
-\input{tabelas/lrt_por_grupo_servidor.tex}
+\caption{LRT client01 vs client08 por recorte: servidores próximos (01--03, 07), servidores 04--06 e período comum
+(todos os servidores). $k$/$\sigma^2$ comum reestimado em cada recorte.}
+\input{tabelas/corpo_lrt_grupo.tex}
 \end{table}
+A tabela completa, com tamanhos de amostra e medianas, está no Apêndice~\ref{ap:robustez}.
 
 \subsection{Discussão e conclusão (parte 2)}
 
@@ -617,57 +625,58 @@ numericamente no código. A interpretação e as conclusões foram revisadas pel
 
 \appendix
 \section{Pré-processamento}\label{ap:preproc}
-\textit{Resumo:}\par\input{tabelas/preproc_resumo.tex}\par\medskip
-\textit{Linhas removidas (marcador $-1$):}\par\input{tabelas/preproc_linhas_removidas.tex}\par\medskip
-\textit{Período coberto por cliente:}\par\input{tabelas/preproc_periodo_por_cliente.tex}
+\bloco{Resumo:}{tabelas/preproc_resumo.tex}
+\bloco{Linhas removidas (marcador $-1$):}{tabelas/preproc_linhas_removidas.tex}
+\bloco{Período coberto por cliente:}{tabelas/preproc_periodo_por_cliente.tex}
 
 \section{Tabelas completas da EDA}\label{ap:eda}
 
 \subsection*{Throughput download (Mbps)}
-\textit{Por cliente:}\par\input{tabelas/eda_dl_mbps_por_client.tex}\par\medskip
-\textit{Por servidor:}\par\input{tabelas/eda_dl_mbps_por_server.tex}\par\medskip
-\textit{Quantis baixos por cliente:}\par\input{tabelas/eda_dl_mbps_quantis_baixos.tex}
+\bloco{Por cliente:}{tabelas/eda_dl_mbps_por_client.tex}
+\bloco{Por servidor:}{tabelas/eda_dl_mbps_por_server.tex}
+\bloco{Quantis baixos por cliente:}{tabelas/eda_dl_mbps_quantis_baixos.tex}
 
 \subsection*{Throughput upload (Mbps)}
-\textit{Por cliente:}\par\input{tabelas/eda_ul_mbps_por_client.tex}\par\medskip
-\textit{Por servidor:}\par\input{tabelas/eda_ul_mbps_por_server.tex}\par\medskip
-\textit{Quantis baixos por cliente:}\par\input{tabelas/eda_ul_mbps_quantis_baixos.tex}
+\bloco{Por cliente:}{tabelas/eda_ul_mbps_por_client.tex}
+\bloco{Por servidor:}{tabelas/eda_ul_mbps_por_server.tex}
+\bloco{Quantis baixos por cliente:}{tabelas/eda_ul_mbps_quantis_baixos.tex}
 
 \subsection*{RTT download (ms)}
-\textit{Por cliente:}\par\input{tabelas/eda_rtt_dl_ms_por_client.tex}\par\medskip
-\textit{Por servidor:}\par\input{tabelas/eda_rtt_dl_ms_por_server.tex}
+\bloco{Por cliente:}{tabelas/eda_rtt_dl_ms_por_client.tex}
+\bloco{Por servidor:}{tabelas/eda_rtt_dl_ms_por_server.tex}
 
 \subsection*{RTT upload (ms)}
-\textit{Por cliente:}\par\input{tabelas/eda_rtt_ul_ms_por_client.tex}\par\medskip
-\textit{Por servidor:}\par\input{tabelas/eda_rtt_ul_ms_por_server.tex}
+\bloco{Por cliente:}{tabelas/eda_rtt_ul_ms_por_client.tex}
+\bloco{Por servidor:}{tabelas/eda_rtt_ul_ms_por_server.tex}
 
 \subsection*{Fração de perda}
-\textit{Por cliente:}\par\input{tabelas/eda_loss_por_client.tex}\par\medskip
-\textit{Por servidor:}\par\input{tabelas/eda_loss_por_server.tex}
+\bloco{Por cliente:}{tabelas/eda_loss_por_client.tex}
+\bloco{Por servidor:}{tabelas/eda_loss_por_server.tex}
 
 \section{Parâmetros MLE}\label{ap:mle}
 \input{tabelas/mle_parametros.tex}
 
+\begin{landscape}
 \section{Resultados Bayesianos completos}\label{ap:bayes}
-\input{tabelas/bayes_resultados.tex}\par\bigskip
-\textit{Sensibilidade à prior:}\par
-\input{tabelas/bayes_sensibilidade_prior.tex}\par\bigskip
-\textit{Verificação por Monte Carlo da preditiva (divisão cronológica, $4\times10^5$ simulações):}\par
-\input{tabelas/bayes_verificacao_mc.tex}
+\textit{Todas as posteriores e preditivas (divisões cronológica e aleatória):}\par
+\input{tabelas/bayes_resultados.tex}
+\end{landscape}
 
+\bloco{Sensibilidade à prior:}{tabelas/bayes_sensibilidade_prior.tex}
+\bloco{Verificação por Monte Carlo da preditiva (divisão cronológica, $4\times10^5$ simulações):}{tabelas/bayes_verificacao_mc.tex}
+
+\begin{landscape}
 \section{Resultados LRT}
 \input{tabelas/lrt_resultados.tex}
+\end{landscape}
 
 \section{Robustez e dependência}\label{ap:robustez}
-\textit{Autocorrelação de lag 1 e tamanho de amostra efetivo (AR(1)):}\par
-\input{tabelas/autocorrelacao.tex}\par\bigskip
-\textit{RTT de download mediano (ms) por par cliente--servidor:}\par
-\input{tabelas/rtt_mediano_cliente_servidor.tex}\par\bigskip
-\textit{client01 e client08: testes com RTT de download acima de 200 ms, por período e grupo de servidor:}\par
-\input{tabelas/rtt_acima_200ms.tex}\par\bigskip
-\textit{Todos os clientes: \% de testes com RTT de download acima de 200 ms, por grupo de servidor e período
-(com poucos testes numa célula, a porcentagem é instável; o client01 tem só \numTestesASemanaUm{} testes até 07/08):}\par
-\input{tabelas/rtt_acima_200ms_todos.tex}
+\bloco{LRT por recorte (tabela completa):}{tabelas/lrt_por_grupo_servidor.tex}
+\bloco{Autocorrelação de lag 1 e tamanho de amostra efetivo (AR(1)):}{tabelas/autocorrelacao.tex}
+\bloco{RTT de download mediano (ms) por par cliente--servidor:}{tabelas/rtt_mediano_cliente_servidor.tex}
+\bloco{client01 e client08: testes com RTT de download acima de 200 ms, por período e grupo de servidor:}{tabelas/rtt_acima_200ms.tex}
+\bloco{Todos os clientes: \% de testes com RTT de download acima de 200 ms, por grupo de servidor e período
+(com poucos testes numa célula, a porcentagem é instável; o client01 tem só \numTestesASemanaUm{} testes até 07/08):}{tabelas/rtt_acima_200ms_todos.tex}
 
 \begin{figure}[H]\centering
 \includegraphics[width=.8\linewidth]{figuras/eda_rtt_por_servidor.png}
