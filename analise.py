@@ -51,7 +51,8 @@ TEX_HEAD = {  # cabeçalhos com símbolos matemáticos -> LaTeX
     "com_rtt_acima_200ms": "RTT $>$ 200 ms", "mediana_A": r"mediana$_A$", "mediana_B": r"mediana$_B$",
     "par_3.2": r"$k$/$\sigma^2$ (3.2)", "par_treino": r"$k$/$\sigma^2$ (treino)", "E_pred_3.2": r"$E[\mathrm{pred}]$",
     "Var_pred_3.2": r"Var (3.2)", "k_H1": r"$\hat k_{H_1}$", "W_kH1": r"$W$ ($\hat k_{H_1}$)",
-    "p Mann-Whitney": "p Mann--Whitney", "n_par": "parâmetros", "ΔAIC": r"$\Delta$AIC", "E_pred_treino": r"$E[\mathrm{pred}]$ (treino)", "Var_pred_treino": r"Var (treino)",
+    "p Mann-Whitney": "p Mann--Whitney", "W_completo": r"$W$ completo", "p_completo": "p-valor completo",
+    "decisão_completo": "decisão (completo)", "n_par": "parâmetros", "ΔAIC": r"$\Delta$AIC", "E_pred_treino": r"$E[\mathrm{pred}]$ (treino)", "Var_pred_treino": r"Var (treino)",
 }
 
 
@@ -565,6 +566,12 @@ for c, nome in ((A, "A"), (B, "B")):
         num("FimTreinoB", tr.timestamp.max().strftime("%d/%m"))
         num("TreinoRapidosB", int((tr.dl_mbps > 400).sum()), "d")
 num("PrecDados", linha(A, "rtt_dl_ms").n_treino / theta[A, "rtt_dl_ms"]["sigma2"], ".2f")
+r, s2 = linha(A, "rtt_dl_ms"), theta[A, "rtt_dl_ms"]["sigma2"]
+assert np.isclose(r.Var_pred, s2 + r.tau2_n)
+num("ExMuN", r.mu_n, ".2f"); num("ExTauN", r.tau2_n, ".2f"); num("ExSigma", s2, ".1f"); num("ExVarPred", r.Var_pred, ".1f")
+num("ExN", int(r.n_treino), "d"); num("ExRBar", split(sel[sel.client == A])[0].rtt_dl_ms.mean(), ".2f")
+num("ExPctAleat", 100 * s2 / r.Var_pred, ".1f")
+num("ExLo", r.mu_n - 1.96 * np.sqrt(r.Var_pred), ".0f"); num("ExHi", r.mu_n + 1.96 * np.sqrt(r.Var_pred), ".0f")
 nk = {c: [linha(c, col).n_treino * theta[c, col]["k"] for col in ("dl_mbps", "ul_mbps")] for c in (A, B)}
 num("NkMinA", min(nk[A]), ",.0f"); num("NkMaxA", max(nk[A]), ",.0f")
 num("NkMinB", min(nk[B]), ",.0f"); num("NkMaxB", max(nk[B]), ",.0f")
@@ -679,11 +686,14 @@ def lrt(ya: np.ndarray, yb: np.ndarray, model: str) -> dict:
     return {"par": par, "ℓ0": l0, "ℓ1": l1, "log Λ": l0 - l1, "W_obs": w}
 
 
+def nll_perfil(k: float, grupos) -> float:
+    """−ℓ(k) da Gamma com β̂_g = k/ȳ_g em cada grupo (um grupo = H0, dois grupos = H1)."""
+    return -sum(len(y) * (k * np.log(k / y.mean()) - special.gammaln(k) - k) + (k - 1) * np.log(y).sum() for y in grupos)
+
+
 def k_comum_h1(ya: np.ndarray, yb: np.ndarray) -> float:
-    """MLE de k comum sob H1 (β separados): maximiza o perfil ℓ(k) com β̂_g = k/ȳ_g."""
-    nll = lambda k: -sum(len(y) * (k * np.log(k / y.mean()) - special.gammaln(k) - k) + (k - 1) * np.log(y).sum()
-                         for y in (ya, yb))
-    return optimize.minimize_scalar(nll, bounds=(1e-3, 1e3), method="bounded").x
+    """MLE de k comum sob H1 (β separados): maximiza o perfil ℓ(k)."""
+    return optimize.minimize_scalar(lambda k: nll_perfil(k, (ya, yb)), bounds=(1e-3, 1e3), method="bounded").x
 
 
 def w_efetivo(w: float, na: int, nb: int, rho_a: float, rho_b: float) -> float:
@@ -715,12 +725,24 @@ for col, label, model in TESTES:
         kh1 = k_comum_h1(ya, yb)
         y = np.concatenate([ya, yb])
         lrows[-1] |= {"k_H1": kh1, "W_kH1": 2 * kh1 * (len(ya) * np.log(y.mean() / ya.mean()) + len(yb) * np.log(y.mean() / yb.mean()))}
+        # LRT completo: k estimado sob cada hipótese (k̂_H0 no numerador, k̂_H1 no denominador)
+        wc = 2 * (nll_perfil(r["par"], (y,)) - nll_perfil(kh1, (ya, yb)))
+    else:  # LRT completo com σ² estimado sob cada hipótese: W = n·log(σ̂0²/σ̂1²) = n·log(1 + W_plugin/n)
+        y = np.concatenate([ya, yb])
+        wc = len(y) * np.log(y.var() / r["par"])
+        assert np.isclose(wc, len(y) * np.log1p(r["W_obs"] / len(y)))
+    lrows[-1] |= {"W_completo": wc, "p_completo": stats.chi2.sf(wc, 1), "decisão_completo": decide(wc)}
     wef = w_efetivo(r["W_obs"], len(ya), len(yb), RHO[A, col], RHO[B, col])
     drows.append({"variável": label, "ρ_A": RHO[A, col], "ρ_B": RHO[B, col], "W_obs": r["W_obs"], "W_ef": wef,
                   "p_ef": stats.chi2.sf(wef, 1), "decisão": decide(wef)})
 lt = pd.DataFrame(lrows).set_index("variável")
 salvar_tabela(lt, "lrt_resultados", fmt="{:.6g}")
-salvar_tabela(lt.drop(columns=["n_A", "n_B", "média_conjunta", "p Mann-Whitney", "k_H1", "W_kH1"]), "corpo_lrt", so_tex=True)
+salvar_tabela(lt.drop(columns=["n_A", "n_B", "média_conjunta", "p Mann-Whitney", "k_H1", "W_kH1", "W_completo",
+                              "p_completo", "decisão_completo"]), "corpo_lrt", so_tex=True)
+salvar_tabela(lt[["W_obs", "p-valor", "W_completo", "p_completo", "decisão_completo"]], "lrt_completo", fmt="{:.4g}", so_tex=True)
+assert (lt["decisão"] == lt["decisão_completo"]).all()  # texto: plug-in e completo levam às mesmas decisões
+g_ = lt["W_kH1"].notna()  # texto: no throughput, W completo fica entre o plug-in com k̂_H0 e o plug-in com k̂_H1
+assert ((lt.loc[g_, "W_obs"] < lt.loc[g_, "W_completo"]) & (lt.loc[g_, "W_completo"] < lt.loc[g_, "W_kH1"])).all()
 dt = pd.DataFrame(drows).set_index("variável")
 salvar_tabela(dt, "lrt_dependencia", fmt="{:.4g}")
 assert (lt["p Mann-Whitney"] < ALPHA).all() == (lt["p-valor"] < ALPHA).all()  # texto: os dois testes concordam
@@ -733,6 +755,10 @@ num("BonfRttDl", L["rtt_dl_ms"]["p Bonferroni"], ".2g"); num("BonfRttUl", L["rtt
 num("SigRttA", theta[A, "rtt_dl_ms"]["sigma2"], ".0f"); num("SigRttB", theta[B, "rtt_dl_ms"]["sigma2"], ".0f")
 num("PefRttDl", dt.loc[VARS["rtt_dl_ms"][0], "p_ef"], ".2g"); num("PefRttUl", dt.loc[VARS["rtt_ul_ms"][0], "p_ef"], ".2g")
 kk = lt.loc[VARS["dl_mbps"][0]]
+num("WCompletoDl", kk["W_completo"], ".0f"); num("WCompletoUl", lt.loc[VARS["ul_mbps"][0], "W_completo"], ".0f")
+num("WUl", lt.loc[VARS["ul_mbps"][0], "W_obs"], ".0f")
+num("WCompletoRttDl", lt.loc[VARS["rtt_dl_ms"][0], "W_completo"], ".2f"); num("WRttDl", lt.loc[VARS["rtt_dl_ms"][0], "W_obs"], ".2f")
+num("NTotal", int(lt.loc[VARS["rtt_dl_ms"][0], "n_A"] + lt.loc[VARS["rtt_dl_ms"][0], "n_B"]), ",d")
 num("WDl", kk["W_obs"], ".0f"); num("KHZeroDl", kk["k̂ ou σ̂²"], ".2f"); num("KHUmDl", kk["k_H1"], ".2f"); num("WKHUmDl", kk["W_kH1"], ".0f")
 assert (lt["W_kH1"].dropna() > lt.loc[lt["W_kH1"].notna(), "W_obs"]).all()  # texto: k de H0 é conservador
 num("WefThrMin", dt.loc[[VARS[c][0] for c in ("dl_mbps", "ul_mbps")], "W_ef"].min(), ".0f")

@@ -358,6 +358,25 @@ $x_t\mid p\sim\mathrm{Binomial}(1000,p)$, com $n_{\mathrm{tot}}=1000\cdot n_{\ma
   A variância da fração preditiva é a da eq.~(14) do enunciado dividida por $n_\star^2$.
 \end{itemize}
 
+\paragraph{Exemplo numérico e decomposição da variância preditiva.} Para o RTT de download do client01 (treino
+cronológico, $n=\numExN$, $\bar r=\numExRBar$ ms, $\sigma^2=\hat\sigma^2_{\mathrm{MLE}}=\numExSigma$ ms$^2$):
+\[
+  \tau_n^2=\Big(\tfrac{1}{100^2}+\tfrac{\numExN}{\numExSigma}\Big)^{-1}=\numExTauN,\qquad
+  \mu_n=\numExMuN,\qquad
+  R_{\text{novo}}\mid\mathbf r\sim\mathcal N\big(\numExMuN,\ \numExSigma+\numExTauN=\numExVarPred\big).
+\]
+A variância preditiva soma duas incertezas de natureza diferente (eq.~6 do enunciado):
+\begin{itemize}
+  \item $\sigma^2$ é a \textbf{incerteza aleatória}: a variação natural de um teste para o outro, mesmo que $\mu$
+        fosse conhecido exatamente. Ela não diminui com mais dados.
+  \item $\tau_n^2$ é a \textbf{incerteza epistêmica}: o que ainda não sabemos sobre $\mu$ depois de ver o treino.
+        Ela cai aproximadamente como $\sigma^2/n$.
+\end{itemize}
+Com $n=\numExN$, a parcela aleatória responde por \numExPctAleat\% da variância preditiva: prever um RTT individual é
+difícil não porque $\mu$ seja incerto, mas porque os testes variam muito entre si. O intervalo preditivo de 95\%
+($\mu_n\pm1{,}96\sqrt{\numExVarPred}$, de $\numExLo$ a $\numExHi$ ms) inclui RTT negativo, outra evidência de que a
+Normal não é adequada para esta variável (Seção 4.1).
+
 \begin{table}[H]\centering
 \caption{Posterior (parâmetros e intervalo de credibilidade de 95\% de $\theta$), preditiva e dados de teste ---
 divisão cronológica (throughput em Mbps, RTT em ms, perda em fração).}
@@ -531,7 +550,8 @@ onde $C$ não depende de $\beta$. Derivando, $\hat\beta=k/\bar y$.
         (\numKHZeroDl{} no download). Sob $H_1$ ($k$ comum, $\beta_A\neq\beta_B$), o MLE de $k$ maximiza o perfil
         $\ell(k)$ com $\hat\beta_g=k/\Yb_g$ e vale \numKHUmDl: misturar dois clientes com médias diferentes infla a
         dispersão da amostra conjunta e puxa $\hat k$ para baixo. Com o $k$ de $H_1$, $W$ do download subiria de
-        \numWDl{} para \numWKHUmDl. Como $W$ é proporcional a $k$, nossa escolha de estimar $k$ sob $H_0$ é \textbf{conservadora} e
+        \numWDl{} para \numWKHUmDl. Como $W$ é proporcional a $k$, nossa escolha de estimar $k$ sob $H_0$ é \textbf{conservadora} (comparação com o LRT completo na
+        Seção~\ref{sec:lrtnum}) e
         não muda nenhuma decisão. Os valores de $\bar Y_A$, $\bar Y_B$, $\ell_0$, $\ell_1$ e $W_{\mathrm{obs}}$ estão
         na Seção~\ref{sec:lrtnum}.
 \end{enumerate}
@@ -576,6 +596,29 @@ p-valor multiplicado por \numNTestes, que controla em 5\% a chance de pelo menos
 O código calcula $\ell_0$ e $\ell_1$ diretamente das log-densidades (\texttt{scipy.stats}) e verifica, com um
 \texttt{assert}, que a fórmula fechada de $W$ dos itens 6.1.3 e 6.2.3 coincide com $-2(\ell_0-\ell_1)$ nos próprios
 dados (função \texttt{lrt} em \texttt{analise.py}).
+
+\paragraph{LRT plug-in vs LRT completo.} O enunciado trata $k$ e $\sigma^2$ como \textbf{conhecidos}, e as
+fórmulas dos itens 6.1.3 e 6.2.3 usam um único valor estimado nos dois lados da razão: são LRTs \emph{plug-in}
+(condicionais a esse valor). No LRT completo, o parâmetro de incômodo é estimado de novo sob cada hipótese:
+\begin{itemize}
+  \item \textbf{Gamma:} $\hat k_{H_0}$ (amostra conjunta) no numerador e $\hat k_{H_1}$ (perfil com $\beta_A\neq\beta_B$)
+        no denominador, e $W=-2[\ell_0(\hat k_{H_0})-\ell_1(\hat k_{H_1})]$.
+  \item \textbf{Normal:} $\hat\sigma_0^2=\frac1n\sum(y_i-\Yb)^2$ sob $H_0$ e $\hat\sigma_1^2$ (variância dentro dos
+        grupos) sob $H_1$. Daí $W=n\log(\hat\sigma_0^2/\hat\sigma_1^2)$. Como
+        $\hat\sigma_0^2=\hat\sigma_1^2+\frac{n_An_B}{n^2}(\Yb_A-\Yb_B)^2$, vale $W_{\text{completo}}=n\log(1+W_{\text{plug-in}}/n)$,
+        identidade conferida no código: para $W\ll n$ os dois quase coincidem.
+\end{itemize}
+
+\begin{table}[H]\centering
+\caption{LRT plug-in (fórmulas do enunciado) vs LRT completo (parâmetro de incômodo estimado sob cada hipótese).}
+\input{tabelas/lrt_completo.tex}
+\end{table}
+
+No throughput, o $W$ completo (\numWCompletoDl{} no download e \numWCompletoUl{} no upload) fica entre o plug-in com
+$\hat k_{H_0}$ (\numWDl{} e \numWUl) e o plug-in com $\hat k_{H_1}$, confirmando que a fórmula do enunciado com
+$\hat k_{H_0}$ é conservadora. No RTT, com $n=\numNTotal$, a diferença é desprezível (\numWCompletoRttDl{} contra
+\numWRttDl{} no download). As quatro decisões são as mesmas nas duas versões. Mantemos as fórmulas do enunciado como
+resposta principal porque é o que os itens 6.1 e 6.2 pedem.
 
 \paragraph{Correção pela dependência.} O LRT supõe observações independentes, mas os testes são
 autocorrelacionados (Seção~\ref{sec:disc1}). Sob um modelo AR(1), a variância de cada média amostral é inflada por
