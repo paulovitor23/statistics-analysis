@@ -202,7 +202,7 @@ começam seus testes. Isso é importante para a divisão treino/teste (Seção~\
 \toprule
 Variável & Modelo & Justificativa \\
 \midrule
-Throughput down/up & Gamma$(k,\beta)$ & Contínua, positiva e com assimetria à direita. Tem conjugada Gamma para $\beta$. \\
+Throughput down/up & Gamma$(k,\beta)$ & Contínua e positiva; tem conjugada Gamma para $\beta$. A assimetria à direita vale para o client08, não para o client01 (ver comparação por AIC). \\
 RTT down/up & Normal$(\mu,\sigma^2)$ & Sugerida pelo enunciado (TLC para médias). Permite o par conjugado Normal--Normal. \\
 Perda & Binomial$(n_t{=}1000,\,p)$ & Proporção em $[0,1]$. Convertemos em contagem $x_t=\mathrm{round}(1000\cdot\text{fração})$. Tem conjugada Beta. \\
 \bottomrule
@@ -290,6 +290,12 @@ Apêndice~\ref{ap:mle}).
         ficam entre \numDAicEscolhidoMin{} e \numDAicEscolhidoMax{} pontos de AIC acima dela.
   \item No RTT, a Normal é o \textbf{pior} dos quatro modelos nos dois clientes: a log-normal e a Gamma, que respeitam
         RTT positivo e a assimetria, são melhores.
+  \item A Gamma foi escolhida pela assimetria à direita, que vale para o client08 (coeficiente de assimetria de
+        \numSkewDlB{} no download e \numSkewUlB{} no upload). O throughput do client01 é assimétrico \textbf{à
+        esquerda} ($\numSkewDlA$ e $\numSkewUlA$), porque a maior parte dos testes fica perto do teto de $\sim$900 Mbps
+        e a cauda vai para valores baixos. Por isso, no client01, até a Normal tem AIC menor que a Gamma
+        ($\Delta$AIC \numAicNormalDlA{} contra \numAicGammaDlA{} no download e \numAicNormalUlA{} contra
+        \numAicGammaUlA{} no upload). A Gamma é imposta pelo par conjugado do enunciado, não pelos dados do client01.
   \item Na perda, a \textbf{Beta-Binomial} vence a Binomial por \numDAicBinomMin--\numDAicBinomMax{} pontos,
         confirmando a sobredispersão.
 \end{itemize}
@@ -525,7 +531,7 @@ onde $C$ não depende de $\beta$. Derivando, $\hat\beta=k/\bar y$.
         (\numKHZeroDl{} no download). Sob $H_1$ ($k$ comum, $\beta_A\neq\beta_B$), o MLE de $k$ maximiza o perfil
         $\ell(k)$ com $\hat\beta_g=k/\Yb_g$ e vale \numKHUmDl: misturar dois clientes com médias diferentes infla a
         dispersão da amostra conjunta e puxa $\hat k$ para baixo. Com o $k$ de $H_1$, $W$ do download subiria de
-        \numWDl{} para \numWKHUmDl. Como $W$ é proporcional a $k$, a escolha do enunciado é \textbf{conservadora} e
+        \numWDl{} para \numWKHUmDl. Como $W$ é proporcional a $k$, nossa escolha de estimar $k$ sob $H_0$ é \textbf{conservadora} e
         não muda nenhuma decisão. Os valores de $\bar Y_A$, $\bar Y_B$, $\ell_0$, $\ell_1$ e $W_{\mathrm{obs}}$ estão
         na Seção~\ref{sec:lrtnum}.
 \end{enumerate}
@@ -603,6 +609,12 @@ $k$/$\sigma^2$ comum reestimado em cada recorte.}
 \input{tabelas/corpo_lrt_grupo.tex}
 \end{table}
 A tabela completa, com tamanhos de amostra e medianas, está no Apêndice~\ref{ap:robustez}.
+
+\paragraph{Comparações múltiplas na robustez.} Os recortes somam mais \numMRob{} LRTs (e \numMRob{} Mann--Whitney).
+Com Bonferroni sobre eles, o nível de cada teste cai para $\alpha/\numMRob=\numAlfaRob$. Todas as rejeições usadas nas
+conclusões abaixo continuam abaixo desse nível. A única rejeição de RTT que não sobrevive é a do upload depois da
+troca, nos servidores próximos ($p=\numAposProxUlP$): de novo uma diferença menor que 1 ms, a favor do client08
+(\numAposProxUlB{} contra \numAposProxUlA{} ms), que tratamos como ruído.
 
 \subsection{Discussão e conclusão (parte 2)}
 

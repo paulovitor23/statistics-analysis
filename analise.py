@@ -428,6 +428,13 @@ rtt = ct[ct.variável.str.startswith("RTT")]
 assert (rtt.loc[rtt.groupby(["cliente", "variável"]).AIC.idxmax()].modelo == "Normal").all()  # texto: Normal é o pior no RTT
 bb = ct[ct.modelo == "Binomial"]["ΔAIC"]
 num("DAicBinomMin", bb.min(), ",.0f"); num("DAicBinomMax", bb.max(), ",.0f")
+# a Gamma foi justificada por assimetria à direita: vale para o client08, não para o client01 (moda perto do teto)
+D = ct.set_index(["cliente", "variável", "modelo"])["ΔAIC"]
+for col, nome in (("dl_mbps", "Dl"), ("ul_mbps", "Ul")):
+    skA, skB = (stats.skew(sel.loc[sel.client == c, col]) for c in (A, B))
+    assert skA < 0 < skB and D[A, VARS[col][0], "Normal"] < D[A, VARS[col][0], "Gamma"]
+    num(f"Skew{nome}A", skA, ".2f"); num(f"Skew{nome}B", skB, ".2f")
+    num(f"AicNormal{nome}A", D[A, VARS[col][0], "Normal"], ",.0f"); num(f"AicGamma{nome}A", D[A, VARS[col][0], "Gamma"], ",.0f")
 
 
 # ================================================================ 3.3 Bayes
@@ -777,6 +784,15 @@ num("AposDlMedA", r["mediana_A"], ".0f"); num("AposDlMedB", r["mediana_B"], ".0f
 num("AposProxDlP", G("após troca, próximos", "dl_mbps")["p-valor"], ".2f")
 r = G("após troca", "ul_mbps")
 num("AposUlA", r["média_A"], ".0f"); num("AposUlB", r["média_B"], ".0f"); num("AposUlP", r["p-valor"], ".1e")
+# Bonferroni sobre os testes de robustez: as rejeições citadas no texto precisam sobreviver a α/M_rob
+M_ROB = len(GRUPOS) * len(TESTES)
+num("MRob", M_ROB, "d"); num("AlfaRob", ALPHA / M_ROB, ".4f")
+CITADAS = [(g, c) for g in ANTES_TROCA for c in ("dl_mbps", "ul_mbps")] + [
+    ("após troca", "ul_mbps"), ("distantes", "rtt_dl_ms"), ("próximos", "rtt_ul_ms")]
+assert all(G(g, c)["p-valor"] < ALPHA / M_ROB for g, c in CITADAS)
+r = G("após troca, próximos", "rtt_ul_ms")  # a única rejeição de RTT que não sobrevive (< 1 ms, client08 menor)
+assert ALPHA / M_ROB < r["p-valor"] < ALPHA and 0 < r["média_A"] - r["média_B"] < 1
+num("AposProxUlP", r["p-valor"], ".3f"); num("AposProxUlA", r["média_A"], ".2f"); num("AposProxUlB", r["média_B"], ".2f")
 
 per = np.where(sel.timestamp >= INICIO_COMUM, "período comum", "antes do client01")
 tab200 = (sel.assign(grupo=np.where(sel.dist, "distantes", "próximos"), período=per, rtt_alto=sel.rtt_dl_ms > 200)
