@@ -15,7 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import optimize, special, stats
 
 ROOT = Path(__file__).parent
 FIG, TAB = ROOT / "figuras", ROOT / "tabelas"
@@ -50,7 +50,8 @@ TEX_HEAD = {  # cabeçalhos com símbolos matemáticos -> LaTeX
     "IC95_inf": r"IC 95\% inf.", "IC95_sup": r"IC 95\% sup.", "E[p|dados]": r"$E[p\mid\mathrm{dados}]$",
     "com_rtt_acima_200ms": "RTT $>$ 200 ms", "mediana_A": r"mediana$_A$", "mediana_B": r"mediana$_B$",
     "par_3.2": r"$k$/$\sigma^2$ (3.2)", "par_treino": r"$k$/$\sigma^2$ (treino)", "E_pred_3.2": r"$E[\mathrm{pred}]$",
-    "Var_pred_3.2": r"Var (3.2)", "E_pred_treino": r"$E[\mathrm{pred}]$ (treino)", "Var_pred_treino": r"Var (treino)",
+    "Var_pred_3.2": r"Var (3.2)", "k_H1": r"$\hat k_{H_1}$", "W_kH1": r"$W$ ($\hat k_{H_1}$)",
+    "p Mann-Whitney": "p Mann--Whitney", "n_par": "parâmetros", "ΔAIC": r"$\Delta$AIC", "E_pred_treino": r"$E[\mathrm{pred}]$ (treino)", "Var_pred_treino": r"Var (treino)",
 }
 
 
@@ -365,6 +366,70 @@ num("SobreMin", min(sobre.values()), ".0f"); num("SobreMax", max(sobre.values())
 num("CaudaPerda", contagens(sel.loss.to_numpy()).max(), ".0f")
 
 
+# --- comparação quantitativa com alternativas (AIC = 2·parâmetros − 2·log-verossimilhança; menor é melhor)
+def mistura_lognormal(x: np.ndarray, iters: int = 500) -> float:
+    """Log-verossimilhança (escala original) de uma mistura de 2 log-normais, ajustada por EM em log(x)."""
+    z = np.log(x)
+    w, mu = np.array([0.5, 0.5]), np.array([np.quantile(z, 0.25), np.quantile(z, 0.75)])
+    sd = np.full(2, z.std() / 2)
+    ll_ant = -np.inf
+    for _ in range(iters):
+        dens = w * stats.norm.pdf(z[:, None], mu, sd)
+        ll = np.log(dens.sum(1)).sum()
+        assert ll >= ll_ant - 1e-6, "EM não pode diminuir a verossimilhança"
+        if ll - ll_ant < 1e-8:
+            break
+        ll_ant = ll
+        r = dens / dens.sum(1, keepdims=True)  # passo E
+        w = r.mean(0)  # passo M
+        mu = (r * z[:, None]).sum(0) / r.sum(0)
+        sd = np.maximum(np.sqrt((r * (z[:, None] - mu) ** 2).sum(0) / r.sum(0)), 1e-3)
+    return ll - z.sum()  # jacobiano de y = exp(z)
+
+
+def betabinom_ll(cnt: np.ndarray, nt: int = N_T) -> float:
+    """Log-verossimilhança máxima da Beta-Binomial(nt, a, b): permite que p varie entre testes."""
+    m, v = cnt.mean() / nt, cnt.var() / nt**2
+    rho = max((v / (m * (1 - m)) - 1 / nt) / (1 - 1 / nt), 1e-3)  # correlação intra-teste (método dos momentos)
+    x0 = np.log([m * (1 / rho - 1), (1 - m) * (1 / rho - 1)])
+    res = optimize.minimize(lambda t: -stats.betabinom.logpmf(cnt, nt, *np.exp(t)).sum(), x0, method="Nelder-Mead")
+    return -res.fun
+
+
+crows = []
+for c in (A, B):
+    s = sel[sel.client == c]
+    for col, (label, model) in VARS.items():
+        x = s[col].to_numpy()
+        if model == "binom":
+            cnt = contagens(x)
+            lls = {"Binomial": (1, stats.binom(N_T, theta[c, col]["p"]).logpmf(cnt).sum()),
+                   "Beta-Binomial": (2, betabinom_ll(cnt))}
+        else:
+            lls = {"Gamma": (2, stats.gamma(*stats.gamma.fit(x, floc=0)).logpdf(x).sum()),
+                   "Normal": (2, stats.norm(*stats.norm.fit(x)).logpdf(x).sum()),
+                   "Log-normal": (2, stats.lognorm(*stats.lognorm.fit(x, floc=0)).logpdf(x).sum()),
+                   "Mistura 2 log-normais": (5, mistura_lognormal(x))}
+        for nome, (k_, ll) in lls.items():
+            crows.append({"cliente": c, "variável": label, "modelo": nome, "n_par": k_, "loglik": ll, "AIC": 2 * k_ - 2 * ll})
+ct = pd.DataFrame(crows)
+ct["ΔAIC"] = ct.AIC - ct.groupby(["cliente", "variável"]).AIC.transform("min")
+salvar_tabela(ct.set_index("cliente"), "comparacao_modelos", fmt="{:.6g}")
+cpiv = ct.pivot_table(index=["cliente", "variável"], columns="modelo", values="ΔAIC", sort=False)
+salvar_tabela(cpiv.reset_index("variável")[["variável", "Gamma", "Normal", "Log-normal", "Mistura 2 log-normais",
+                                             "Binomial", "Beta-Binomial"]], "corpo_comparacao_modelos", fmt="{:.0f}", so_tex=True)
+melhor = ct.loc[ct.groupby(["cliente", "variável"]).AIC.idxmin()]
+cont = melhor[melhor.variável != VARS["loss"][0]]
+assert (cont.modelo == "Mistura 2 log-normais").all()  # texto: a mistura vence em todas as variáveis contínuas
+assert (melhor[melhor.variável == VARS["loss"][0]].modelo == "Beta-Binomial").all()  # texto: Beta-Binomial vence na perda
+esc = ct[ct.modelo.isin(["Gamma", "Normal"]) & ct.apply(lambda r: VARS[[k for k, v in VARS.items() if v[0] == r.variável][0]][1].capitalize() == r.modelo, axis=1)]
+num("DAicEscolhidoMin", esc["ΔAIC"].min(), ",.0f"); num("DAicEscolhidoMax", esc["ΔAIC"].max(), ",.0f")
+rtt = ct[ct.variável.str.startswith("RTT")]
+assert (rtt.loc[rtt.groupby(["cliente", "variável"]).AIC.idxmax()].modelo == "Normal").all()  # texto: Normal é o pior no RTT
+bb = ct[ct.modelo == "Binomial"]["ΔAIC"]
+num("DAicBinomMin", bb.min(), ",.0f"); num("DAicBinomMax", bb.max(), ",.0f")
+
+
 # ================================================================ 3.3 Bayes
 def split(s: pd.DataFrame, frac=0.7, aleatorio=False):
     """70% treino / 30% teste, em ordem cronológica (padrão) ou aleatória."""
@@ -607,6 +672,13 @@ def lrt(ya: np.ndarray, yb: np.ndarray, model: str) -> dict:
     return {"par": par, "ℓ0": l0, "ℓ1": l1, "log Λ": l0 - l1, "W_obs": w}
 
 
+def k_comum_h1(ya: np.ndarray, yb: np.ndarray) -> float:
+    """MLE de k comum sob H1 (β separados): maximiza o perfil ℓ(k) com β̂_g = k/ȳ_g."""
+    nll = lambda k: -sum(len(y) * (k * np.log(k / y.mean()) - special.gammaln(k) - k) + (k - 1) * np.log(y).sum()
+                         for y in (ya, yb))
+    return optimize.minimize_scalar(nll, bounds=(1e-3, 1e3), method="bounded").x
+
+
 def w_efetivo(w: float, na: int, nb: int, rho_a: float, rho_b: float) -> float:
     """Corrige W pela autocorrelação: sob AR(1), Var(ȳ) é inflada por f = (1+ρ)/(1−ρ).
 
@@ -632,12 +704,16 @@ for col, label, model in TESTES:
                   "k̂ ou σ̂²": r["par"], "ℓ0": r["ℓ0"], "ℓ1": r["ℓ1"], "log Λ": r["log Λ"], "W_obs": r["W_obs"],
                   "p-valor": pv, "decisão": decide(r["W_obs"]),
                   "p Bonferroni": min(1.0, M * pv), "p Mann-Whitney": stats.mannwhitneyu(ya, yb).pvalue})
+    if model == "gamma":  # mesmo W com o k estimado sob H1, em vez do k da amostra conjunta (H0)
+        kh1 = k_comum_h1(ya, yb)
+        y = np.concatenate([ya, yb])
+        lrows[-1] |= {"k_H1": kh1, "W_kH1": 2 * kh1 * (len(ya) * np.log(y.mean() / ya.mean()) + len(yb) * np.log(y.mean() / yb.mean()))}
     wef = w_efetivo(r["W_obs"], len(ya), len(yb), RHO[A, col], RHO[B, col])
     drows.append({"variável": label, "ρ_A": RHO[A, col], "ρ_B": RHO[B, col], "W_obs": r["W_obs"], "W_ef": wef,
                   "p_ef": stats.chi2.sf(wef, 1), "decisão": decide(wef)})
 lt = pd.DataFrame(lrows).set_index("variável")
 salvar_tabela(lt, "lrt_resultados", fmt="{:.6g}")
-salvar_tabela(lt.drop(columns=["n_A", "n_B", "média_conjunta", "p Mann-Whitney"]), "corpo_lrt", so_tex=True)
+salvar_tabela(lt.drop(columns=["n_A", "n_B", "média_conjunta", "p Mann-Whitney", "k_H1", "W_kH1"]), "corpo_lrt", so_tex=True)
 dt = pd.DataFrame(drows).set_index("variável")
 salvar_tabela(dt, "lrt_dependencia", fmt="{:.4g}")
 assert (lt["p Mann-Whitney"] < ALPHA).all() == (lt["p-valor"] < ALPHA).all()  # texto: os dois testes concordam
@@ -649,11 +725,16 @@ num("PRttDl", L["rtt_dl_ms"]["p-valor"], ".2g"); num("PRttUl", L["rtt_ul_ms"]["p
 num("BonfRttDl", L["rtt_dl_ms"]["p Bonferroni"], ".2g"); num("BonfRttUl", L["rtt_ul_ms"]["p Bonferroni"], ".2g")
 num("SigRttA", theta[A, "rtt_dl_ms"]["sigma2"], ".0f"); num("SigRttB", theta[B, "rtt_dl_ms"]["sigma2"], ".0f")
 num("PefRttDl", dt.loc[VARS["rtt_dl_ms"][0], "p_ef"], ".2g"); num("PefRttUl", dt.loc[VARS["rtt_ul_ms"][0], "p_ef"], ".2g")
+kk = lt.loc[VARS["dl_mbps"][0]]
+num("WDl", kk["W_obs"], ".0f"); num("KHZeroDl", kk["k̂ ou σ̂²"], ".2f"); num("KHUmDl", kk["k_H1"], ".2f"); num("WKHUmDl", kk["W_kH1"], ".0f")
+assert (lt["W_kH1"].dropna() > lt.loc[lt["W_kH1"].notna(), "W_obs"]).all()  # texto: k de H0 é conservador
 num("WefThrMin", dt.loc[[VARS[c][0] for c in ("dl_mbps", "ul_mbps")], "W_ef"].min(), ".0f")
 
 # --- robustez: mesmo LRT por grupo de servidor e no período comum aos dois clientes
 INICIO_COMUM = sel.groupby("client").timestamp.min().max()
-GRUPOS = {"próximos": ~sel.dist, "distantes": sel.dist, "período comum": sel.timestamp >= INICIO_COMUM}
+GRUPOS = {"próximos": ~sel.dist, "distantes": sel.dist, "período comum": sel.timestamp >= INICIO_COMUM,
+          "após troca": sel.timestamp >= primeiro_rapido,  # só o regime rápido do client08
+          "após troca, próximos": (sel.timestamp >= primeiro_rapido) & ~sel.dist}
 grows = []
 for gname, mask in GRUPOS.items():
     g = sel[mask]
@@ -662,19 +743,40 @@ for gname, mask in GRUPOS.items():
         r = lrt(ya, yb, model)
         grows.append({"grupo": gname, "variável": label, "n_A": len(ya), "n_B": len(yb),
                       "média_A": ya.mean(), "média_B": yb.mean(), "mediana_A": np.median(ya), "mediana_B": np.median(yb),
-                      "W_obs": r["W_obs"], "p-valor": stats.chi2.sf(r["W_obs"], 1), "decisão": decide(r["W_obs"])})
+                      "W_obs": r["W_obs"], "p-valor": stats.chi2.sf(r["W_obs"], 1), "decisão": decide(r["W_obs"]),
+                      "p Mann-Whitney": stats.mannwhitneyu(ya, yb).pvalue})
 gt = pd.DataFrame(grows).set_index(["grupo", "variável"])
 salvar_tabela(gt.reset_index("variável"), "lrt_por_grupo_servidor", fmt="{:.4g}")  # completa (apêndice)
-salvar_tabela(gt.reset_index("variável")[["variável", "média_A", "média_B", "W_obs", "p-valor", "decisão"]],
+salvar_tabela(gt.reset_index("variável")[["variável", "média_A", "média_B", "W_obs", "p-valor", "decisão", "p Mann-Whitney"]],
               "corpo_lrt_grupo", fmt="{:.3g}", so_tex=True)
 G = lambda grupo, col: gt.loc[(grupo, VARS[col][0])]
 num("PComumDl", G("período comum", "rtt_dl_ms")["p-valor"], ".2f")
 num("PComumUl", G("período comum", "rtt_ul_ms")["p-valor"], ".2f")
+for col, nome in (("rtt_dl_ms", "Dl"), ("rtt_ul_ms", "Ul")):  # médias iguais, mas Mann-Whitney vê ~1 ms de diferença
+    r = G("período comum", col)
+    num(f"MwComum{nome}", r["p Mann-Whitney"], ".1g")
+    num(f"MedComum{nome}A", r["mediana_A"], ".1f"); num(f"MedComum{nome}B", r["mediana_B"], ".1f")
+    assert r["p-valor"] > ALPHA and r["p Mann-Whitney"] < ALPHA and 0 < r["mediana_A"] - r["mediana_B"] < 1.5
 num("PProxDl", G("próximos", "rtt_dl_ms")["p-valor"], ".2f")
 r = G("próximos", "rtt_ul_ms"); num("ProxUlA", r["média_A"], ".1f"); num("ProxUlB", r["média_B"], ".1f")
 assert r["p-valor"] < 0.001 and abs(r["média_A"] - r["média_B"]) < 1  # texto: significativo, mas < 1 ms
 assert G("distantes", "rtt_dl_ms")["p-valor"] < 0.001
-assert all((G(g, c)["p-valor"] < ALPHA) for g in GRUPOS for c in ("dl_mbps", "ul_mbps"))  # throughput: sempre rejeita
+r = G("próximos", "rtt_dl_ms")  # texto: médias iguais; Mann-Whitney rejeita por diferença de mediana < 1 ms
+assert r["p-valor"] > ALPHA and r["p Mann-Whitney"] < ALPHA and abs(r["mediana_A"] - r["mediana_B"]) < 1
+ANTES_TROCA = ["próximos", "distantes", "período comum"]
+assert all((G(g, c)["p-valor"] < ALPHA) for g in ANTES_TROCA for c in ("dl_mbps", "ul_mbps"))  # incluem o regime lento
+# texto: depois da troca, médias de download não diferem (LRT), mas as distribuições sim (Mann-Whitney); upload difere
+for g in ("após troca", "após troca, próximos"):
+    assert G(g, "dl_mbps")["p-valor"] > ALPHA and G(g, "dl_mbps")["p Mann-Whitney"] < ALPHA
+    assert G(g, "ul_mbps")["p-valor"] < ALPHA
+num("NAposA", int(G("após troca", "dl_mbps")["n_A"]), "d"); num("NAposB", int(G("após troca", "dl_mbps")["n_B"]), "d")
+r = G("após troca", "dl_mbps")
+num("AposDlA", r["média_A"], ".0f"); num("AposDlB", r["média_B"], ".0f"); num("AposDlP", r["p-valor"], ".2f")
+num("AposDlMw", r["p Mann-Whitney"], ".1e")
+num("AposDlMedA", r["mediana_A"], ".0f"); num("AposDlMedB", r["mediana_B"], ".0f")
+num("AposProxDlP", G("após troca, próximos", "dl_mbps")["p-valor"], ".2f")
+r = G("após troca", "ul_mbps")
+num("AposUlA", r["média_A"], ".0f"); num("AposUlB", r["média_B"], ".0f"); num("AposUlP", r["p-valor"], ".1e")
 
 per = np.where(sel.timestamp >= INICIO_COMUM, "período comum", "antes do client01")
 tab200 = (sel.assign(grupo=np.where(sel.dist, "distantes", "próximos"), período=per, rtt_alto=sel.rtt_dl_ms > 200)

@@ -13,6 +13,7 @@ Projeto final de **COE241 / COS868 — Probabilidade e Estatística** (2026/2): 
 .
 ├── analise.py          # script único: EDA → MLE → Bayes → LRT
 ├── relatorio.tex       # relatório final em LaTeX (partes 1 e 2) — gera o PDF
+├── relatorio.pdf       # relatório compilado (24 páginas)
 ├── requirements.txt    # dependências Python
 ├── data/
 │   └── ndt_tests_corrigido.csv   # dataset (7087 testes, 13 clientes, 7 servidores, ago/2025)
@@ -58,10 +59,10 @@ A segunda execução resolve as referências cruzadas. Pacotes usados: babel, bo
 |---|---|
 | **Pré-processamento:** remove as 7 linhas com −1 (marcador de teste que falhou) e registra o período de cada cliente | `tabelas/preproc_*.{tex,md}` |
 | **EDA:** média, mediana, variância, desvio e quantis 0,9/0,95/0,99 por cliente e por servidor; quantis baixos (0,01/0,05/0,1) de throughput | `tabelas/eda_*.{tex,md}`; `figuras/eda_*.png` (histogramas, boxplots, scatters, série temporal) |
-| **MLE:** Gamma (throughput), Normal (RTT) e Binomial com nₜ=1000 (perda) para client01 e client08 | `tabelas/mle_parametros.{tex,md}`; `figuras/mle_ajuste_<cliente>.png` (histograma + densidade, QQ-plot) |
+| **MLE:** Gamma (throughput), Normal (RTT) e Binomial com nₜ=1000 (perda) para client01 e client08; comparação por AIC com log-normal, mistura de 2 log-normais (EM) e Beta-Binomial | `tabelas/mle_parametros.{tex,md}`, `tabelas/comparacao_modelos.{tex,md}`; `figuras/mle_ajuste_<cliente>.png` (histograma + densidade, QQ-plot) |
 | **Bayes:** Gamma–Gamma, Normal–Normal e Beta–Binomial com divisão 70/30 (cronológica e aleatória), σ² e k da Seção 3.2 como pede o enunciado; preditiva posterior comparada com o teste; variante com σ² e k só do treino; sensibilidade à prior e a nₜ; intervalos de credibilidade de 95% | `tabelas/bayes_resultados.{tex,md}`, `tabelas/bayes_param_conhecido.{tex,md}`, `tabelas/bayes_sensibilidade_prior.{tex,md}`, `tabelas/bayes_verificacao_mc.{tex,md}` (checagem por Monte Carlo da preditiva); `figuras/bayes_preditiva_vs_teste.png` |
 | **LRT:** throughput (Gamma, k conhecido) e RTT (Normal, σ² conhecida), client01 vs client08, α = 0,05; reporta ℓ₀, ℓ₁, log Λ, W, p-valor com Bonferroni e Mann–Whitney; W corrigido pela autocorrelação | `tabelas/lrt_resultados.{tex,md}`, `tabelas/lrt_dependencia.{tex,md}` |
-| **Robustez:** RTT mediano por par cliente–servidor; LRT por grupo de servidor (próximos/distantes) e no período comum aos dois clientes; autocorrelação e tamanho de amostra efetivo; efeito de nₜ na perda | `tabelas/lrt_por_grupo_servidor.*`, `tabelas/rtt_acima_200ms*.*`, `tabelas/rtt_mediano_cliente_servidor.*`, `tabelas/autocorrelacao.*`, `tabelas/bayes_sensibilidade_nt.*` |
+| **Robustez:** RTT mediano por par cliente–servidor; LRT por grupo de servidor (próximos/distantes), no período comum aos dois clientes e após a troca de regime do client08; k da Gamma sob H₁; autocorrelação e tamanho de amostra efetivo; efeito de nₜ na perda | `tabelas/lrt_por_grupo_servidor.*`, `tabelas/rtt_acima_200ms*.*`, `tabelas/rtt_mediano_cliente_servidor.*`, `tabelas/autocorrelacao.*`, `tabelas/bayes_sensibilidade_nt.*` |
 
 As tabelas `tabelas/corpo_*.tex` são versões compactas usadas no corpo do `relatorio.tex`, e `tabelas/numeros.tex` define uma macro LaTeX (`\numXxx`) para cada número citado no texto. Assim, nenhum número estatístico do relatório é digitado à mão: rodar o script de novo atualiza tabelas e texto juntos.
 
