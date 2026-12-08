@@ -642,7 +642,10 @@ servidores próximos, só servidores 04--06 (a divisão vale para este par: os d
 $\sim$\numDistNormal{} ms), só o \textbf{período comum}, a partir de \numInicioClienteA, quando os dois clientes têm
 dados, e só o período \textbf{após a troca de regime do client08} (\numRegimeData{} às \numRegimeHora), com todos os
 servidores e só com os próximos, e só os servidores 04--06 dentro do período comum. Os recortes de servidor e
-de período comum ainda incluem o regime lento do client08; os dois recortes após a troca, não. Também conferimos o
+de período comum ainda incluem o regime lento do client08; os dois recortes após a troca, não. Esses recortes foram
+escolhidos depois da análise exploratória, para testar explicações que ela sugeriu (servidor, período e regime).
+Por isso os testes desta seção são \textbf{exploratórios}: servem para checar se as conclusões dos testes
+principais se sustentam, e não como testes confirmatórios independentes. Também conferimos o
 resultado com o teste não paramétrico de Mann--Whitney, que não supõe Gamma nem Normal.
 
 \paragraph{Não rejeitar não é provar igualdade.} Um p-valor alto só diz que os dados não mostram diferença; não
@@ -650,12 +653,19 @@ mostra que as médias são iguais, porque o teste pode não ter poder para detec
 tabela traz também o intervalo de confiança de 95\% (Welch) para a diferença de médias $\mu_A-\mu_B$: ele mostra o
 tamanho das diferenças compatíveis com os dados.
 
+Recortes: \emph{próximos} = servidores 01--03 e 07; \emph{distantes} = servidores 04--06; \emph{período comum} =
+todos os servidores a partir de \numInicioClienteA; \emph{após troca} = todos os servidores a partir de
+\numRegimeData{} às \numRegimeHora. Em cada recorte, $k$ ou $\sigma^2$ comum é reestimado; o IC é o de Welch para
+$\mu_A-\mu_B$ (client01 menos client08). Rejeitamos $H_0$ quando $p<0{,}05$.
+
 \begin{table}[H]\centering
-\caption{LRT client01 vs client08 por recorte: servidores próximos (01--03, 07), servidores 04--06, período comum
-(todos os servidores), após a troca do client08 (todos os servidores), após a troca só com servidores próximos e
-servidores 04--06 no período comum. $k$/$\sigma^2$ comum reestimado em cada recorte; IC 95\% de Welch para
-$\mu_A-\mu_B$.}
-\input{tabelas/corpo_lrt_grupo.tex}
+\caption{Robustez do LRT --- throughput (Mbps, modelo Gamma).}
+\input{tabelas/corpo_lrt_grupo_thr.tex}
+\end{table}
+
+\begin{table}[H]\centering
+\caption{Robustez do LRT --- RTT (ms, modelo Normal).}
+\input{tabelas/corpo_lrt_grupo_rtt.tex}
 \end{table}
 A tabela completa, com tamanhos de amostra e medianas, está no Apêndice~\ref{ap:robustez}.
 
@@ -675,7 +685,9 @@ contra \numAposProxUlA{} ms) e os servidores 04--06 no período comum ($p=\numDi
         (\numNAposA{} e \numNAposB{} testes):
   \begin{itemize}
     \item A diferença de \textbf{médias de download é inconclusiva}: \numAposDlA{} contra \numAposDlB{} Mbps
-          ($\numAposDlDif$ Mbps a mais no client01), com $p=\numAposDlP$ no LRT e IC 95\% de \numAposDlIC{} Mbps. Os
+          ($\numAposDlDif$ Mbps a mais no client01), com $p=\numAposDlP$ no LRT e IC 95\% de \numAposDlIC{} Mbps. O
+          teste de Welch, que não depende da Gamma, dá $p=\numAposDlPWelch$: o LRT tem p-valor maior porque usa
+          $\hat k$ estimado sob $H_0$, que é conservador (Seção~6.1). Os dois ficam acima de 5\%. Os
           dados não mostram diferença a 5\%, mas são compatíveis tanto com médias iguais quanto com uma diferença
           grande, no limite superior do intervalo. Só nos servidores próximos o intervalo (\numAposProxDlIC{} Mbps, $p=\numAposProxDlP$)
           é centrado perto de zero.

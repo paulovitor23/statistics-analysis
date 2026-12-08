@@ -780,12 +780,17 @@ for gname, mask in GRUPOS.items():
                       "W_obs": r["W_obs"], "p-valor": stats.chi2.sf(r["W_obs"], 1), "decisão": decide(r["W_obs"]),
                       "p Mann-Whitney": stats.mannwhitneyu(ya, yb).pvalue,
                       # IC 95% de Welch para μA − μB: "não rejeitar" não é "iguais"; o IC mostra o tamanho plausível
-                      **dict(zip(("IC_inf", "IC_sup"), stats.ttest_ind(ya, yb, equal_var=False).confidence_interval(0.95)))})
+                      **dict(zip(("IC_inf", "IC_sup"), stats.ttest_ind(ya, yb, equal_var=False).confidence_interval(0.95))),
+                      "p Welch": stats.ttest_ind(ya, yb, equal_var=False).pvalue})
 gt = pd.DataFrame(grows).set_index(["grupo", "variável"])
 salvar_tabela(gt.reset_index("variável"), "lrt_por_grupo_servidor", fmt="{:.4g}")  # completa (apêndice)
 gt["IC 95% de μA−μB"] = [f"$[{lo:.3g};\\ {hi:.3g}]$" for lo, hi in zip(gt.IC_inf, gt.IC_sup)]
-salvar_tabela(gt.reset_index("variável")[["variável", "média_A", "média_B", "IC 95% de μA−μB", "W_obs", "p-valor", "decisão",
-                                          "p Mann-Whitney"]], "corpo_lrt_grupo", fmt="{:.3g}", so_tex=True)
+# corpo do relatório: uma tabela para throughput e outra para RTT, com "down/up" no lugar do nome longo (cabe com letra legível)
+for nome, prefixo in (("thr", "Throughput"), ("rtt", "RTT")):
+    t_ = gt.reset_index("variável")
+    t_ = t_[t_.variável.str.startswith(prefixo)].assign(sentido=lambda d: np.where(d.variável.str.contains("download"), "down", "up"))
+    salvar_tabela(t_[["sentido", "média_A", "média_B", "IC 95% de μA−μB", "W_obs", "p-valor", "p Mann-Whitney"]].rename_axis("recorte"),
+                  f"corpo_lrt_grupo_{nome}", fmt="{:.3g}", so_tex=True)
 G = lambda grupo, col: gt.loc[(grupo, VARS[col][0])]
 num("PComumDl", G("período comum", "rtt_dl_ms")["p-valor"], ".2f")
 num("PComumUl", G("período comum", "rtt_ul_ms")["p-valor"], ".2f")
@@ -834,6 +839,8 @@ r = G("distantes", "rtt_dl_ms"); num("DistDifDl", r["média_B"] - r["média_A"],
 # intervalos citados no texto
 IC = lambda g, col, d=".0f": f"$[{format(G(g, col)['IC_inf'], d)};\\ {format(G(g, col)['IC_sup'], d)}]$"
 r = G("após troca", "dl_mbps"); num("AposDlDif", r["média_A"] - r["média_B"], ".0f")
+num("AposDlPWelch", r["p Welch"], ".3f")
+assert ALPHA < r["p Welch"] < r["p-valor"]  # texto: Welch dá p menor (LRT com k̂_H0 é conservador), ambos > 5%
 assert r["IC_inf"] < 0 < r["IC_sup"] and r["IC_sup"] > 100  # texto: inconclusivo, não "iguais"
 num("AposDlIC", IC("após troca", "dl_mbps")); num("AposProxDlIC", IC("após troca, próximos", "dl_mbps"))
 num("ComumDlIC", IC("período comum", "rtt_dl_ms")); num("ComumUlIC", IC("período comum", "rtt_ul_ms"))
