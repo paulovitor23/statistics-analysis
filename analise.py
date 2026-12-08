@@ -51,7 +51,7 @@ TEX_HEAD = {  # cabeçalhos com símbolos matemáticos -> LaTeX
     "com_rtt_acima_200ms": "RTT $>$ 200 ms", "mediana_A": r"mediana$_A$", "mediana_B": r"mediana$_B$",
     "par_3.2": r"$k$/$\sigma^2$ (3.2)", "par_treino": r"$k$/$\sigma^2$ (treino)", "E_pred_3.2": r"$E[\mathrm{pred}]$",
     "Var_pred_3.2": r"Var (3.2)", "k_H1": r"$\hat k_{H_1}$", "W_kH1": r"$W$ ($\hat k_{H_1}$)",
-    "p Mann-Whitney": "p Mann--Whitney", "W_completo": r"$W$ completo", "p_completo": "p-valor completo",
+    "p Mann-Whitney": "p Mann--Whitney", "IC 95% de μA−μB": r"IC 95\% de $\mu_A-\mu_B$", "W_completo": r"$W$ completo", "p_completo": "p-valor completo",
     "decisão_completo": "decisão (completo)", "n_par": "parâmetros", "ΔAIC": r"$\Delta$AIC", "E_pred_treino": r"$E[\mathrm{pred}]$ (treino)", "Var_pred_treino": r"Var (treino)",
 }
 
@@ -767,7 +767,8 @@ num("WefThrMin", dt.loc[[VARS[c][0] for c in ("dl_mbps", "ul_mbps")], "W_ef"].mi
 INICIO_COMUM = sel.groupby("client").timestamp.min().max()
 GRUPOS = {"próximos": ~sel.dist, "distantes": sel.dist, "período comum": sel.timestamp >= INICIO_COMUM,
           "após troca": sel.timestamp >= primeiro_rapido,  # só o regime rápido do client08
-          "após troca, próximos": (sel.timestamp >= primeiro_rapido) & ~sel.dist}
+          "após troca, próximos": (sel.timestamp >= primeiro_rapido) & ~sel.dist,
+          "distantes, período comum": sel.dist & (sel.timestamp >= INICIO_COMUM)}
 grows = []
 for gname, mask in GRUPOS.items():
     g = sel[mask]
@@ -777,11 +778,14 @@ for gname, mask in GRUPOS.items():
         grows.append({"grupo": gname, "variável": label, "n_A": len(ya), "n_B": len(yb),
                       "média_A": ya.mean(), "média_B": yb.mean(), "mediana_A": np.median(ya), "mediana_B": np.median(yb),
                       "W_obs": r["W_obs"], "p-valor": stats.chi2.sf(r["W_obs"], 1), "decisão": decide(r["W_obs"]),
-                      "p Mann-Whitney": stats.mannwhitneyu(ya, yb).pvalue})
+                      "p Mann-Whitney": stats.mannwhitneyu(ya, yb).pvalue,
+                      # IC 95% de Welch para μA − μB: "não rejeitar" não é "iguais"; o IC mostra o tamanho plausível
+                      **dict(zip(("IC_inf", "IC_sup"), stats.ttest_ind(ya, yb, equal_var=False).confidence_interval(0.95)))})
 gt = pd.DataFrame(grows).set_index(["grupo", "variável"])
 salvar_tabela(gt.reset_index("variável"), "lrt_por_grupo_servidor", fmt="{:.4g}")  # completa (apêndice)
-salvar_tabela(gt.reset_index("variável")[["variável", "média_A", "média_B", "W_obs", "p-valor", "decisão", "p Mann-Whitney"]],
-              "corpo_lrt_grupo", fmt="{:.3g}", so_tex=True)
+gt["IC 95% de μA−μB"] = [f"$[{lo:.3g};\\ {hi:.3g}]$" for lo, hi in zip(gt.IC_inf, gt.IC_sup)]
+salvar_tabela(gt.reset_index("variável")[["variável", "média_A", "média_B", "IC 95% de μA−μB", "W_obs", "p-valor", "decisão",
+                                          "p Mann-Whitney"]], "corpo_lrt_grupo", fmt="{:.3g}", so_tex=True)
 G = lambda grupo, col: gt.loc[(grupo, VARS[col][0])]
 num("PComumDl", G("período comum", "rtt_dl_ms")["p-valor"], ".2f")
 num("PComumUl", G("período comum", "rtt_ul_ms")["p-valor"], ".2f")
@@ -816,9 +820,27 @@ num("MRob", M_ROB, "d"); num("AlfaRob", ALPHA / M_ROB, ".4f")
 CITADAS = [(g, c) for g in ANTES_TROCA for c in ("dl_mbps", "ul_mbps")] + [
     ("após troca", "ul_mbps"), ("distantes", "rtt_dl_ms"), ("próximos", "rtt_ul_ms")]
 assert all(G(g, c)["p-valor"] < ALPHA / M_ROB for g, c in CITADAS)
-r = G("após troca, próximos", "rtt_ul_ms")  # a única rejeição de RTT que não sobrevive (< 1 ms, client08 menor)
+r = G("após troca, próximos", "rtt_ul_ms")  # rejeição a 5% que não sobrevive ao Bonferroni (< 1 ms, client08 menor)
 assert ALPHA / M_ROB < r["p-valor"] < ALPHA and 0 < r["média_A"] - r["média_B"] < 1
 num("AposProxUlP", r["p-valor"], ".3f"); num("AposProxUlA", r["média_A"], ".2f"); num("AposProxUlB", r["média_B"], ".2f")
+# servidores 04-06 no período comum: a diferença de +19 ms some, sobra ~2 ms a favor do client08 (não sobrevive a Bonferroni)
+for col, nome in (("rtt_dl_ms", "Dl"), ("rtt_ul_ms", "Ul")):
+    r = G("distantes, período comum", col)
+    assert ALPHA / M_ROB < r["p-valor"] < ALPHA and 0 < r["média_A"] - r["média_B"] < 3
+    num(f"DistComumP{nome}", r["p-valor"], ".3f")
+    if col == "rtt_dl_ms":  # o texto cita as médias só do download
+        num("DistComumADl", r["média_A"], ".1f"); num("DistComumBDl", r["média_B"], ".1f")
+r = G("distantes", "rtt_dl_ms"); num("DistDifDl", r["média_B"] - r["média_A"], ".0f")
+# intervalos citados no texto
+IC = lambda g, col, d=".0f": f"$[{format(G(g, col)['IC_inf'], d)};\\ {format(G(g, col)['IC_sup'], d)}]$"
+r = G("após troca", "dl_mbps"); num("AposDlDif", r["média_A"] - r["média_B"], ".0f")
+assert r["IC_inf"] < 0 < r["IC_sup"] and r["IC_sup"] > 100  # texto: inconclusivo, não "iguais"
+num("AposDlIC", IC("após troca", "dl_mbps")); num("AposProxDlIC", IC("após troca, próximos", "dl_mbps"))
+num("ComumDlIC", IC("período comum", "rtt_dl_ms")); num("ComumUlIC", IC("período comum", "rtt_ul_ms"))
+num("ProxDlIC", IC("próximos", "rtt_dl_ms"))
+assert all(abs(G(g, c)[k]) < 10 for g, c in (("período comum", "rtt_dl_ms"), ("período comum", "rtt_ul_ms"), ("próximos", "rtt_dl_ms"))
+           for k in ("IC_inf", "IC_sup"))  # texto: qualquer diferença real de RTT é de poucos ms
+num("NRecortes", len(GRUPOS), "d")
 
 per = np.where(sel.timestamp >= INICIO_COMUM, "período comum", "antes do client01")
 tab200 = (sel.assign(grupo=np.where(sel.dist, "distantes", "próximos"), período=per, rtt_alto=sel.rtt_dl_ms > 200)

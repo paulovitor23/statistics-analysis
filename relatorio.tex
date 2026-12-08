@@ -148,8 +148,8 @@ Principais diferenças entre clientes:
 Escolhemos o \textbf{client01}, o melhor perfil (gigabit, perda média de \numPerdaA\%), e o \textbf{client08}, o
 pior (mediana de \numMedianaB{} Mbps e perda média de \numPerdaB\%, com $q_{0,99}$ de \numPerdaQBNoveNove\%).
 
-Os dois usam misturas de servidores parecidas. O server07 recebe \numServerSetePctA\% e \numServerSetePctB\% dos
-testes (\numServerSeteA{} e \numServerSeteB), e os servidores 04--06 recebem \numDistPctA\% (client01) e
+Os dois usam misturas de servidores parecidas. O server07 recebe \numServerSetePctA\% dos testes do client01 e \numServerSetePctB\% dos do client08
+(\numServerSeteA{} e \numServerSeteB{} testes), e os servidores 04--06 recebem \numDistPctA\% (client01) e
 \numDistPctB\% (client08). Os dois veem os servidores 04--06 a $\sim$\numDistNormal{} ms. Assim, as diferenças de
 throughput e perda refletem principalmente o acesso do cliente. Uma diferença importante: o client08 tem dados
 desde 01/08, e o client01 só a partir de \numInicioClienteA.
@@ -203,7 +203,7 @@ começam seus testes. Isso é importante para a divisão treino/teste (Seção~\
 Variável & Modelo & Justificativa \\
 \midrule
 Throughput down/up & Gamma$(k,\beta)$ & Contínua e positiva; tem conjugada Gamma para $\beta$. A assimetria à direita vale para o client08, não para o client01 (ver comparação por AIC). \\
-RTT down/up & Normal$(\mu,\sigma^2)$ & Sugerida pelo enunciado (TLC para médias). Permite o par conjugado Normal--Normal. \\
+RTT down/up & Normal$(\mu,\sigma^2)$ & Sugerida pelo enunciado. O TLC justificaria a Normal para \emph{médias} de RTT, não para cada RTT individual, que é o que modelamos; mantida pelo par conjugado Normal--Normal. \\
 Perda & Binomial$(n_t{=}1000,\,p)$ & Proporção em $[0,1]$. Convertemos em contagem $x_t=\mathrm{round}(1000\cdot\text{fração})$. Tem conjugada Beta. \\
 \bottomrule
 \end{tabular}
@@ -248,7 +248,7 @@ A tabela completa, com as log-verossimilhanças, está no Apêndice~\ref{ap:mle}
 \begin{itemize}
   \item \textbf{Throughput / Gamma:}
   \begin{itemize}
-    \item $\hat k$ fica entre \numKMin{} e \numKMax, então a Gamma se parece com uma exponencial que espalha massa
+    \item $\hat k$ fica entre \numKMin{} e \numKMax, então a Gamma ajustada é unimodal e larga: espalha massa
           entre 0 e 1000 Mbps e não captura nenhum modo.
     \item O QQ-plot tem forma de escada: patamares nos modos ($\sim$90, $\sim$170, $\sim$900 Mbps) e uma cauda
           teórica bem mais longa que a real, porque o throughput é limitado pela capacidade do enlace
@@ -637,27 +637,34 @@ porque a autocorrelação do RTT é baixa: os p-valores passam a \numPefRttDl{} 
 
 \subsection{Robustez: grupo de servidor e período comum}\label{sec:robustez}
 
-Para separar o efeito do cliente de efeitos de confusão, repetimos os \numNTestes{} testes em cinco recortes: só
+Para separar o efeito do cliente de efeitos de confusão, repetimos os \numNTestes{} testes em \numNRecortes{} recortes: só
 servidores próximos, só servidores 04--06 (a divisão vale para este par: os dois clientes veem esses servidores a
 $\sim$\numDistNormal{} ms), só o \textbf{período comum}, a partir de \numInicioClienteA, quando os dois clientes têm
 dados, e só o período \textbf{após a troca de regime do client08} (\numRegimeData{} às \numRegimeHora), com todos os
-servidores e só com os próximos. Os três primeiros recortes ainda incluem o regime lento do client08; os dois
-últimos, não. Também conferimos o resultado principal com o teste não paramétrico de Mann--Whitney, que não supõe Gamma nem
-Normal (Apêndice~\ref{ap:robustez}).
+servidores e só com os próximos, e só os servidores 04--06 dentro do período comum. Os recortes de servidor e
+de período comum ainda incluem o regime lento do client08; os dois recortes após a troca, não. Também conferimos o
+resultado com o teste não paramétrico de Mann--Whitney, que não supõe Gamma nem Normal.
+
+\paragraph{Não rejeitar não é provar igualdade.} Um p-valor alto só diz que os dados não mostram diferença; não
+mostra que as médias são iguais, porque o teste pode não ter poder para detectar uma diferença real. Por isso a
+tabela traz também o intervalo de confiança de 95\% (Welch) para a diferença de médias $\mu_A-\mu_B$: ele mostra o
+tamanho das diferenças compatíveis com os dados.
 
 \begin{table}[H]\centering
 \caption{LRT client01 vs client08 por recorte: servidores próximos (01--03, 07), servidores 04--06, período comum
-(todos os servidores), após a troca do client08 (todos os servidores) e após a troca só com servidores próximos.
-$k$/$\sigma^2$ comum reestimado em cada recorte.}
+(todos os servidores), após a troca do client08 (todos os servidores), após a troca só com servidores próximos e
+servidores 04--06 no período comum. $k$/$\sigma^2$ comum reestimado em cada recorte; IC 95\% de Welch para
+$\mu_A-\mu_B$.}
 \input{tabelas/corpo_lrt_grupo.tex}
 \end{table}
 A tabela completa, com tamanhos de amostra e medianas, está no Apêndice~\ref{ap:robustez}.
 
 \paragraph{Comparações múltiplas na robustez.} Os recortes somam mais \numMRob{} LRTs (e \numMRob{} Mann--Whitney).
 Com Bonferroni sobre eles, o nível de cada teste cai para $\alpha/\numMRob=\numAlfaRob$. Todas as rejeições usadas nas
-conclusões abaixo continuam abaixo desse nível. A única rejeição de RTT que não sobrevive é a do upload depois da
-troca, nos servidores próximos ($p=\numAposProxUlP$): de novo uma diferença menor que 1 ms, a favor do client08
-(\numAposProxUlB{} contra \numAposProxUlA{} ms), que tratamos como ruído.
+conclusões abaixo continuam abaixo desse nível. As rejeições de RTT a 5\% que não sobrevivem são todas diferenças
+pequenas a favor do client08: o upload depois da troca nos servidores próximos ($p=\numAposProxUlP$; \numAposProxUlB{}
+contra \numAposProxUlA{} ms) e os servidores 04--06 no período comum ($p=\numDistComumPDl$ no download e
+\numDistComumPUl{} no upload; \numDistComumBDl{} contra \numDistComumADl{} ms no download).
 
 \subsection{Discussão e conclusão (parte 2)}
 
@@ -667,22 +674,27 @@ troca, nos servidores próximos ($p=\numAposProxUlP$): de novo uma diferença me
         recortes de servidor e de período comum ainda incluem o regime lento do client08. \textbf{Depois da troca}
         (\numNAposA{} e \numNAposB{} testes):
   \begin{itemize}
-    \item As \textbf{médias de download não diferem}: \numAposDlA{} contra \numAposDlB{} Mbps, $p=\numAposDlP$; só nos
-          servidores próximos, $p=\numAposProxDlP$.
+    \item A diferença de \textbf{médias de download é inconclusiva}: \numAposDlA{} contra \numAposDlB{} Mbps
+          ($\numAposDlDif$ Mbps a mais no client01), com $p=\numAposDlP$ no LRT e IC 95\% de \numAposDlIC{} Mbps. Os
+          dados não mostram diferença a 5\%, mas são compatíveis tanto com médias iguais quanto com uma diferença
+          grande, no limite superior do intervalo. Só nos servidores próximos o intervalo (\numAposProxDlIC{} Mbps, $p=\numAposProxDlP$)
+          é centrado perto de zero.
     \item As \textbf{distribuições de download diferem}: Mann--Whitney $p=$ \numAposDlMw, com medianas de
           \numAposDlMedA{} contra \numAposDlMedB{} Mbps. O LRT da Gamma com $k$ comum compara só as médias ($k/\beta$);
           o Mann--Whitney compara as distribuições inteiras. Por isso os dois podem discordar.
     \item O \textbf{upload continua diferente}: \numAposUlA{} contra \numAposUlB{} Mbps, $p=$ \numAposUlP.
   \end{itemize}
         Conclusão: a grande diferença de download vem sobretudo do \textbf{plano antigo} do client08 (até
-        \numRegimeData); depois da troca, as médias de download se igualam. A diferença de upload é do acesso e
-        persiste.
+        \numRegimeData). Depois da troca, ela cai para $\sim$\numAposDlDif{} Mbps e deixa de ser significativa, mas os
+        dados não bastam para afirmar que as médias são iguais. A diferença de upload é do acesso e persiste.
   \item \textbf{RTT:} com todos os dados, $H_0$ é rejeitada a 5\% ($p=\numPRttDl$ no download e \numPRttUl{} no
         upload), e continua rejeitada com Bonferroni (\numBonfRttDl{} e \numBonfRttUl) e com a correção pela
         dependência. Mas a análise de robustez mostra que essa diferença \textbf{não é do cliente}:
   \begin{itemize}
-    \item No \textbf{período comum}, as \textbf{médias} de RTT \textbf{não diferem} ($p=\numPComumDl$ no download e
-          \numPComumUl{} no upload). O Mann--Whitney ainda detecta diferença nas distribuições ($p=\numMwComumDl$ e
+    \item No \textbf{período comum}, as médias de RTT não mostram diferença ($p=\numPComumDl$ no download e
+          \numPComumUl{} no upload). Aqui o intervalo é estreito: IC 95\% de \numComumDlIC{} ms no download e
+          \numComumUlIC{} ms no upload. Qualquer diferença real de média é de poucos ms, o que permite falar em
+          equivalência prática. O Mann--Whitney ainda detecta diferença nas distribuições ($p=\numMwComumDl$ e
           \numMwComumUl), mas no sentido oposto e minúscula: a mediana do client08 é até 1 ms \emph{menor}
           (\numMedComumDlB{} contra \numMedComumDlA{} ms no download; \numMedComumUlB{} contra \numMedComumUlA{} ms no
           upload). Com centenas de testes, até 1 ms vira ``significativo''; na prática, a latência dos dois é a mesma.
@@ -690,15 +702,17 @@ troca, nos servidores próximos ($p=\numAposProxUlP$): de novo uma diferença me
           em que o client01 ainda não media. Nos servidores 04--06, \numAltoDistB{} dos \numDistSemanaB{} testes do
           client08 nessa semana estão nesse modo; depois, nenhum. Nessa semana o mesmo aconteceu com os outros
           clientes (Seção 3.1).
-    \item Nos servidores próximos, a média do RTT de download também não difere ($p=\numPProxDl$); de novo, o
-          Mann--Whitney só detecta uma diferença de mediana menor que 1 ms. O RTT de upload difere
+    \item Nos servidores próximos, a média do RTT de download também não mostra diferença ($p=\numPProxDl$; IC 95\%
+          de \numProxDlIC{} ms); de novo, o Mann--Whitney só detecta uma diferença de mediana menor que 1 ms. O RTT de upload difere
           ($p<0{,}001$), mas em menos de 1 ms (\numProxUlA{} contra \numProxUlB{} ms): estatisticamente significativo
           e irrelevante na prática, típico de amostras grandes com variância pequena.
   \end{itemize}
         Conclusão: o LRT de RTT detectou um \textbf{evento temporal} (a primeira semana de agosto, observada só no
         client08 porque o client01 ainda não media), e não uma diferença de latência entre os clientes. A explicação
-        ``mistura de servidores'' não se sustenta: nos servidores 04--06 a diferença continua ($p<0{,}001$) enquanto
-        o período não é controlado, e desaparece quando ele é.
+        ``mistura de servidores'' não se sustenta: nos servidores 04--06, o client08 tem RTT médio $\sim$\numDistDifDl{}
+        ms \emph{maior} enquanto o período não é controlado ($p<0{,}001$). No período comum, essa diferença some e
+        sobra uma de $\sim$2 ms no sentido oposto (\numDistComumBDl{} contra \numDistComumADl{} ms,
+        $p=\numDistComumPDl$), que não sobrevive ao Bonferroni e não tem relevância prática.
   \item \textbf{Limitações:}
   \begin{itemize}
     \item O LRT supõe o modelo correto. Com dados multimodais e sobredispersos, a aproximação $\chi^2_1$ de Wilks
