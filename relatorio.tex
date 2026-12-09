@@ -584,7 +584,7 @@ Para uma amostra Normal, $\ell(\mu)=-\frac n2\log(2\pi\sigma^2)-\frac{1}{2\sigma
 
 A tabela abaixo traz, para cada variável, as log-verossimilhanças maximizadas sob $H_0$ ($\ell_0=\log L_0$) e sob
 $H_1$ ($\ell_1=\log L_1$), $\log\Lambda=\ell_0-\ell_1$ e $W_{\mathrm{obs}}=-2\log\Lambda$. $\Lambda$ é reportado em
-escala log porque, no throughput, $\Lambda\approx e^{-154}$, pequeno demais para ser útil. O valor crítico é
+escala log porque, no download, $\Lambda\approx e^{\numLogLambdaDl}$, pequeno demais para ser útil. O valor crítico é
 $\chi^2_{1;0{,}95}=\numCrit$ ($\alpha=0{,}05$). Como são \numNTestes{} testes, a coluna ``p Bonferroni'' traz o
 p-valor multiplicado por \numNTestes, que controla em 5\% a chance de pelo menos um falso positivo.
 
@@ -686,8 +686,12 @@ contra \numAposProxUlA{} ms) e os servidores 04--06 no período comum ($p=\numDi
   \begin{itemize}
     \item A diferença de \textbf{médias de download é inconclusiva}: \numAposDlA{} contra \numAposDlB{} Mbps
           ($\numAposDlDif$ Mbps a mais no client01), com $p=\numAposDlP$ no LRT e IC 95\% de \numAposDlIC{} Mbps. O
-          teste de Welch, que não depende da Gamma, dá $p=\numAposDlPWelch$: o LRT tem p-valor maior porque usa
-          $\hat k$ estimado sob $H_0$, que é conservador (Seção~6.1). Os dois ficam acima de 5\%. Os
+          teste de Welch, que não depende da Gamma, dá $p=\numAposDlPWelch$. O LRT tem p-valor maior porque a
+          Gamma com $\hat k=\numAposDlK$ impõe desvio padrão $\text{média}/\sqrt{\hat k}$ de
+          \numAposDlDpGammaMin--\numAposDlDpGammaMax{} Mbps, acima do observado
+          (\numAposDlDpObsMin--\numAposDlDpObsMax{} Mbps), e por isso trata as médias como mais ruidosas do que são;
+          usar $\hat k_{H_1}$ em vez de $\hat k_{H_0}$ quase não muda nada aqui ($p=\numAposDlPKHUm$). Os dois ficam
+          acima de 5\%. Os
           dados não mostram diferença a 5\%, mas são compatíveis tanto com médias iguais quanto com uma diferença
           grande, no limite superior do intervalo. Só nos servidores próximos o intervalo (\numAposProxDlIC{} Mbps, $p=\numAposProxDlP$)
           é centrado perto de zero.
@@ -723,7 +727,7 @@ contra \numAposProxUlA{} ms) e os servidores 04--06 no período comum ($p=\numDi
         client08 porque o client01 ainda não media), e não uma diferença de latência entre os clientes. A explicação
         ``mistura de servidores'' não se sustenta: nos servidores 04--06, o client08 tem RTT médio $\sim$\numDistDifDl{}
         ms \emph{maior} enquanto o período não é controlado ($p<0{,}001$). No período comum, essa diferença some e
-        sobra uma de $\sim$2 ms no sentido oposto (\numDistComumBDl{} contra \numDistComumADl{} ms,
+        sobra uma de $\sim$\numDistComumDifDl{} ms no sentido oposto (\numDistComumBDl{} contra \numDistComumADl{} ms,
         $p=\numDistComumPDl$), que não sobrevive ao Bonferroni e não tem relevância prática.
   \item \textbf{Limitações:}
   \begin{itemize}
@@ -743,15 +747,18 @@ contra \numAposProxUlA{} ms) e os servidores 04--06 no período comum ($p=\numDi
 
 \section{Uso de ferramentas de IA e link para o código}
 
-Usamos o \textbf{Claude Code} (Anthropic) como assistente de programação para:
-\begin{itemize}
-  \item ler o enunciado e organizar o pipeline de análise;
-  \item escrever o script \texttt{analise.py} em Python (pandas, numpy, scipy, matplotlib);
-  \item gerar as tabelas, as figuras e os números citados no texto;
-  \item montar o rascunho deste relatório e revisá-lo contra os dados.
-\end{itemize}
+Usamos o \textbf{Claude Code} (Anthropic) como ferramenta de apoio, principalmente para a parte operacional:
+escrever o script \texttt{analise.py} em Python (pandas, numpy, scipy, matplotlib), gerar tabelas e figuras e redigir
+versões do texto.
+
+A condução do trabalho foi nossa. Nós definimos o escopo a partir do enunciado, analisamos os resultados de cada
+etapa, submetemos o relatório a sucessivas revisões críticas e decidimos o que precisava ser corrigido ou
+aprofundado. Foi assim que surgiram, por exemplo, o tratamento dos valores $-1$, o controle do período e do regime
+do client08 na Parte 2, a comparação de modelos por AIC e a leitura dos testes com intervalos de confiança, em vez
+de só p-valores. As interpretações e as conclusões do trabalho foram discutidas, revisadas e são assumidas por nós.
+
 Os resultados numéricos vêm da execução do script, e as derivações das estatísticas de teste foram verificadas
-numericamente no código. A interpretação e as conclusões foram revisadas pelos autores.
+numericamente no código.
 
 \noindent\textbf{Código:} \url{https://github.com/paulovitor23/statistics-analysis}
 

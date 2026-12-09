@@ -759,7 +759,7 @@ num("WCompletoDl", kk["W_completo"], ".0f"); num("WCompletoUl", lt.loc[VARS["ul_
 num("WUl", lt.loc[VARS["ul_mbps"][0], "W_obs"], ".0f")
 num("WCompletoRttDl", lt.loc[VARS["rtt_dl_ms"][0], "W_completo"], ".2f"); num("WRttDl", lt.loc[VARS["rtt_dl_ms"][0], "W_obs"], ".2f")
 num("NTotal", int(lt.loc[VARS["rtt_dl_ms"][0], "n_A"] + lt.loc[VARS["rtt_dl_ms"][0], "n_B"]), ",d")
-num("WDl", kk["W_obs"], ".0f"); num("KHZeroDl", kk["k̂ ou σ̂²"], ".2f"); num("KHUmDl", kk["k_H1"], ".2f"); num("WKHUmDl", kk["W_kH1"], ".0f")
+num("WDl", kk["W_obs"], ".0f"); num("LogLambdaDl", kk["log Λ"], ".0f"); num("KHZeroDl", kk["k̂ ou σ̂²"], ".2f"); num("KHUmDl", kk["k_H1"], ".2f"); num("WKHUmDl", kk["W_kH1"], ".0f")
 assert (lt["W_kH1"].dropna() > lt.loc[lt["W_kH1"].notna(), "W_obs"]).all()  # texto: k de H0 é conservador
 num("WefThrMin", dt.loc[[VARS[c][0] for c in ("dl_mbps", "ul_mbps")], "W_ef"].min(), ".0f")
 
@@ -835,12 +835,24 @@ for col, nome in (("rtt_dl_ms", "Dl"), ("rtt_ul_ms", "Ul")):
     num(f"DistComumP{nome}", r["p-valor"], ".3f")
     if col == "rtt_dl_ms":  # o texto cita as médias só do download
         num("DistComumADl", r["média_A"], ".1f"); num("DistComumBDl", r["média_B"], ".1f")
+        num("DistComumDifDl", r["média_A"] - r["média_B"], ".0f")
 r = G("distantes", "rtt_dl_ms"); num("DistDifDl", r["média_B"] - r["média_A"], ".0f")
 # intervalos citados no texto
 IC = lambda g, col, d=".0f": f"$[{format(G(g, col)['IC_inf'], d)};\\ {format(G(g, col)['IC_sup'], d)}]$"
 r = G("após troca", "dl_mbps"); num("AposDlDif", r["média_A"] - r["média_B"], ".0f")
 num("AposDlPWelch", r["p Welch"], ".3f")
-assert ALPHA < r["p Welch"] < r["p-valor"]  # texto: Welch dá p menor (LRT com k̂_H0 é conservador), ambos > 5%
+assert ALPHA < r["p Welch"] < r["p-valor"]  # texto: Welch dá p menor, ambos > 5%
+# por quê: a Gamma com k̂ comum impõe dp = média/√k̂, maior que o dp observado; trocar k̂_H0 por k̂_H1 quase não muda p
+g_ = sel[GRUPOS["após troca"]]
+ya, yb = (g_.loc[g_.client == c, "dl_mbps"].to_numpy() for c in (A, B))
+k0, kh1 = lrt(ya, yb, "gamma")["par"], k_comum_h1(ya, yb)
+y = np.concatenate([ya, yb])
+p_kh1 = stats.chi2.sf(2 * kh1 * (len(ya) * np.log(y.mean() / ya.mean()) + len(yb) * np.log(y.mean() / yb.mean())), 1)
+dp_gamma, dp_obs = (ya.mean() / np.sqrt(k0), yb.mean() / np.sqrt(k0)), (ya.std(), yb.std())
+assert abs(p_kh1 - r["p-valor"]) < 0.01 and min(dp_gamma) > max(dp_obs)
+num("AposDlK", k0, ".1f"); num("AposDlPKHUm", p_kh1, ".2f")
+num("AposDlDpGammaMin", min(dp_gamma), ".0f"); num("AposDlDpGammaMax", max(dp_gamma), ".0f")
+num("AposDlDpObsMin", min(dp_obs), ".0f"); num("AposDlDpObsMax", max(dp_obs), ".0f")
 assert r["IC_inf"] < 0 < r["IC_sup"] and r["IC_sup"] > 100  # texto: inconclusivo, não "iguais"
 num("AposDlIC", IC("após troca", "dl_mbps")); num("AposProxDlIC", IC("após troca, próximos", "dl_mbps"))
 num("ComumDlIC", IC("período comum", "rtt_dl_ms")); num("ComumUlIC", IC("período comum", "rtt_ul_ms"))
