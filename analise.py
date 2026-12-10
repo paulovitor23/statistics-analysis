@@ -233,6 +233,10 @@ for c, nome in ((A, "A"), (B, "B")):
 num("AltoB", int(((sel.client == B) & (sel.rtt_dl_ms > 200)).sum()), "d")
 num("TestesASemanaUm", int((sel[sel.client == A].semana1).sum()), "d")
 assert not (sel[(sel.client == B) & (sel.rtt_dl_ms > 200)].timestamp >= FIM_SEMANA1).any()  # todos na 1ª semana
+# o client01 começa em 07/08, último dia do evento: seus testes nesse dia também têm RTT ~220 ms
+a_sem1 = sel[(sel.client == A) & sel.semana1]
+num("AltoASemanaUm", int((a_sem1.rtt_dl_ms > 200).sum()), "d")
+assert (a_sem1.rtt_dl_ms > 200).mean() > 0.5  # texto: a maioria dos testes do client01 na 1ª semana pegou o evento
 
 # --- figuras da EDA
 fig, axs = plt.subplots(2, 5, figsize=(22, 8))

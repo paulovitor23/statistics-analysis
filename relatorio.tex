@@ -170,7 +170,9 @@ O que os histogramas e boxplots mostram:
   \item \textbf{RTT:} é trimodal, com picos em $\sim$10 ms, $\sim$\numDistNormal{} ms e $\sim$220 ms. Os dois primeiros são os
         servidores próximos e distantes, iguais nos dois clientes. Entre estes dois clientes, o modo de
         $\sim$220 ms é quase exclusivo do client08: \numAltoB{} testes, \textbf{todos entre 01 e 07/08}, antes de o
-        client01 começar a medir. É o evento de rede da primeira semana, e não uma característica do client08.
+        client01 começar a medir. O client01 só começa em \numInicioClienteA, último dia do evento, e
+        \numAltoASemanaUm{} dos seus \numTestesASemanaUm{} testes nesse dia também ficaram em $\sim$220 ms. É o evento de rede da primeira semana, e não uma
+        característica do client08.
   \item \textbf{Perda:} o client01 concentra-se em 0. O client08 tem um modo em torno de 3--4\% e outro em torno de 18--20\%.
 \end{itemize}
 
@@ -714,8 +716,9 @@ contra \numAposProxUlA{} ms) e os servidores 04--06 no período comum ($p=\numDi
           \numMwComumUl), mas no sentido oposto e minúscula: a mediana do client08 é até 1 ms \emph{menor}
           (\numMedComumDlB{} contra \numMedComumDlA{} ms no download; \numMedComumUlB{} contra \numMedComumUlA{} ms no
           upload). Com centenas de testes, até 1 ms vira ``significativo''; na prática, a latência dos dois é a mesma.
-    \item A diferença vem dos \numAltoB{} testes do client08 com RTT de $\sim$220 ms, todos entre 01 e 07/08, semana
-          em que o client01 ainda não media. Nos servidores 04--06, \numAltoDistB{} dos \numDistSemanaB{} testes do
+    \item A diferença vem dos \numAltoB{} testes do client08 com RTT de $\sim$220 ms, todos entre 01 e 07/08. O client01
+          só mediu no último dia dessa semana, e \numAltoASemanaUm{} dos seus \numTestesASemanaUm{} testes nesse dia
+          também ficaram em $\sim$220 ms: o evento atingiu os dois clientes. Nos servidores 04--06, \numAltoDistB{} dos \numDistSemanaB{} testes do
           client08 nessa semana estão nesse modo; depois, nenhum. Nessa semana o mesmo aconteceu com os outros
           clientes (Seção 3.1).
     \item Nos servidores próximos, a média do RTT de download também não mostra diferença ($p=\numPProxDl$; IC 95\%
@@ -723,8 +726,8 @@ contra \numAposProxUlA{} ms) e os servidores 04--06 no período comum ($p=\numDi
           ($p<0{,}001$), mas em menos de 1 ms (\numProxUlA{} contra \numProxUlB{} ms): estatisticamente significativo
           e irrelevante na prática, típico de amostras grandes com variância pequena.
   \end{itemize}
-        Conclusão: o LRT de RTT detectou um \textbf{evento temporal} (a primeira semana de agosto, observada só no
-        client08 porque o client01 ainda não media), e não uma diferença de latência entre os clientes. A explicação
+        Conclusão: o LRT de RTT detectou um \textbf{evento temporal} (a primeira semana de agosto, que pesa quase só
+        no client08 porque o client01 só começou a medir no último dia dela), e não uma diferença de latência entre os clientes. A explicação
         ``mistura de servidores'' não se sustenta: nos servidores 04--06, o client08 tem RTT médio $\sim$\numDistDifDl{}
         ms \emph{maior} enquanto o período não é controlado ($p<0{,}001$). No período comum, essa diferença some e
         sobra uma de $\sim$\numDistComumDifDl{} ms no sentido oposto (\numDistComumBDl{} contra \numDistComumADl{} ms,
