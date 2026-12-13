@@ -63,7 +63,7 @@ Perda               & \texttt{packet\_loss\_percent}     & \%    & fração em $
 \end{table}
 
 \begin{itemize}
-  \item O arquivo tem \textbf{\numBruto{} testes} entre 01/08/2025 e 30/08/2025, vindos de \textbf{13 clientes} e
+  \item O arquivo \texttt{ndt\_tests\_corrigido.csv} tem \textbf{\numBruto{} testes} entre 01/08/2025 e 30/08/2025, vindos de \textbf{13 clientes} e
         \textbf{7 servidores}. Após a limpeza abaixo, restam \textbf{\numAnalisadas}. O server07 concentra
         \numTestesServerSete{} testes; os demais dividem o restante de forma parecida (Apêndice~\ref{ap:eda}).
   \item \textbf{Os clientes não cobrem o mesmo período.} \numClientesDesdeUm{} clientes (entre eles o client08) têm
@@ -514,6 +514,26 @@ $\theta$ é $\beta$ (throughput, Mbps$^{-1}$), $\mu$ (RTT, ms) ou $p$ (perda).}
         de mudança).
   \item \textbf{MLE vs Bayes:} com centenas de observações e priors fracas, os dois coincidem. A prior só importa
         com poucos dados ou quando é muito concentrada.
+  \item \textbf{Previsão Bayesiana vs teste:} no client01, estável, as médias preditivas acertam o teste (erro de até
+        \numErroPredA\%), mas as variâncias não: a do throughput é superestimada e a da perda fica
+        \numRazaoVarPerdaA$\times$ abaixo da real. No client08, a previsão cronológica falha
+        (\numPredDlB{} contra \numTesteDlB{} Mbps no download) porque o treino é todo do regime antigo; com a divisão
+        aleatória ela volta a acertar (\numAleatPredDlB{} contra \numAleatTesteDlB{} Mbps). A conjugação funciona; o
+        que falha é a suposição de dados estacionários.
+  \item \textbf{Hipóteses iniciais, revisitadas:}
+  \begin{itemize}
+    \item \emph{Gamma para throughput:} só em parte. Serve para o client08 (assimétrico à direita), mas o client01 é
+          assimétrico à esquerda e nele até a Normal tem AIC menor.
+    \item \emph{Servidores próximos e distantes:} confirmada, com a ressalva de que a distância é do par
+          cliente--servidor (04--06 ficam a $\sim$\numDistOnzeTreze{} ms dos clientes 11 e 13).
+    \item \emph{Perda perto de zero com cauda longa:} confirmada. A mediana é \numPerdaMediana\% e
+          \numPerdaAbaixoUm\% dos testes perdem menos de 1\%, mas $q_{0,99}$ chega a \numPerdaQNoveNove\%. A
+          variação entre testes é muito maior que a da Binomial (sobredispersão de \numSobreMin--\numSobreMax$\times$).
+    \item \emph{Clientes diferem em throughput e perda, não em RTT:} confirmada. Na Parte 2, o RTT só difere por um
+          evento temporal, e o throughput difere (no download, sobretudo por causa do plano antigo do client08). A
+          perda não foi testada formalmente, mas a EDA mostra média de \numPerdaA\% no client01 contra
+          \numPerdaB\% no client08.
+  \end{itemize}
 \end{itemize}
 
 \section{Parte 2 --- Testes de razão de verossimilhança}

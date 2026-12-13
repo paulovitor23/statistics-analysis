@@ -158,6 +158,9 @@ salvar_tabela(pd.DataFrame({"linhas no arquivo": [N_BRUTO], "removidas": [len(re
 salvar_tabela(periodo.assign(primeiro=periodo["min"].dt.strftime("%d/%m"), último=periodo["max"].dt.strftime("%d/%m"))
               [["primeiro", "último", "size"]].rename(columns={"size": "testes"}), "preproc_periodo_por_cliente")
 num("PerdaZero", 100 * (df.loss == 0).mean(), ".1f")
+num("PerdaMediana", 100 * df.loss.median(), ".2f"); num("PerdaAbaixoUm", 100 * (df.loss < 0.01).mean(), ".0f")
+num("PerdaQNoveNove", 100 * df.loss.quantile(0.99), ".0f")
+assert df.loss.median() < 0.01 < df.loss.quantile(0.99)  # texto: tipicamente perto de 0, com cauda longa
 num("ClientesDesdeUm", int((periodo["min"] < "2025-08-02").sum()), "d")
 num("InicioClienteA", periodo.loc[A, "min"].strftime("%d/%m"))
 num("InicioMaisTarde", periodo["min"].max().strftime("%d/%m"))
