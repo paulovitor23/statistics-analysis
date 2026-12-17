@@ -9,4 +9,4 @@
 | client08 | Throughput upload (Mbps) | 91.74 | 0.0006854 | 6504 | 0.001721 |
 | client08 | RTT download (ms) | 55.59 | 0.0009146 | 4542 | 0.001575 |
 | client08 | RTT upload (ms) | 41.32 | 0.001135 | 3864 | 0.001575 |
-| client08 | Fração de perda | 0.06992 | 0.0001693 | 6.518e-05 | 0.0007928 |
+| client08 | Fração de perda | 0.06992 | 0.0001694 | 6.518e-05 | 0.001052 |

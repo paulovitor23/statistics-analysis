@@ -16,6 +16,8 @@
 
 \input{tabelas/numeros.tex}
 \newcommand{\Yb}{\bar Y}
+\newcommand{\grafico}[3]{\begin{figure}[H]\centering
+\includegraphics[width=#2\linewidth]{figuras/#1.png}\caption{#3}\end{figure}}
 % título + tabela do apêndice numa minipage, para não ficarem em páginas diferentes
 \newcommand{\bloco}[2]{\par\noindent\begin{minipage}{\linewidth}\textit{#1}\par\input{#2}\end{minipage}\par\bigskip}
 
@@ -29,19 +31,22 @@
 
 \section{Introdução}
 
-O objetivo é aplicar estatística descritiva, Máxima Verossimilhança (MLE), inferência Bayesiana com
-\emph{priors} conjugadas e testes de razão de verossimilhança (LRT) a medições reais de desempenho de
-Internet: throughput, RTT e perda de pacotes. Todas as tabelas e figuras são geradas pelo script
-\texttt{analise.py}, e todos os números estatísticos citados no texto são macros que o script escreve em
-\texttt{tabelas/numeros.tex}. Só as descrições visuais dos modos dos gráficos (por exemplo, ``$\sim$170 Mbps'') foram
-lidas das figuras.
+Neste trabalho, analisamos medições de throughput, RTT e perda de pacotes do M-Lab NDT para investigar
+as diferenças de desempenho entre clientes e servidores. Começamos pela análise exploratória dos dados,
+ajustamos modelos por Máxima Verossimilhança (MLE) e usamos inferência bayesiana com \emph{priors}
+conjugadas para fazer previsões. Na segunda parte, aplicamos testes de razão de verossimilhança (LRT)
+para comparar dois clientes e discutir como o período de coleta interfere nessa comparação.
+
+O script \texttt{analise.py} gera as tabelas, as figuras e os valores usados no texto. Esses valores são
+incorporados ao relatório pelo arquivo \texttt{tabelas/numeros.tex}, o que mantém o texto consistente
+com os cálculos. As indicações aproximadas dos modos, como ``$\sim$170 Mbps'', vêm da leitura dos gráficos.
 
 \paragraph{Hipóteses iniciais.}
 \begin{itemize}
-  \item O throughput é positivo e assimétrico, então a Gamma deve ser uma família razoável.
+  \item Como o throughput é positivo e pode apresentar assimetria, consideramos a Gamma como modelo inicial.
   \item O RTT depende muito da distância até o servidor. Esperamos grupos de servidores ``próximos'' e ``distantes''.
   \item A perda de pacotes é quase sempre próxima de zero, com uma cauda longa.
-  \item Clientes com plano/acesso diferente devem diferir sobretudo em throughput e perda, e não em RTT.
+  \item Esperamos que diferenças de acesso apareçam principalmente no throughput e na perda; para o RTT, esperamos maior influência do servidor e do período de coleta.
 \end{itemize}
 
 \section{Descrição do dataset}
@@ -65,21 +70,21 @@ Perda               & \texttt{packet\_loss\_percent}     & \%    & fração em $
 \begin{itemize}
   \item O arquivo \texttt{ndt\_tests\_corrigido.csv} tem \textbf{\numBruto{} testes} entre 01/08/2025 e 30/08/2025, vindos de \textbf{13 clientes} e
         \textbf{7 servidores}. Após a limpeza abaixo, restam \textbf{\numAnalisadas}. O server07 concentra
-        \numTestesServerSete{} testes; os demais dividem o restante de forma parecida (Apêndice~\ref{ap:eda}).
+        \numTestesServerSete{} testes; os testes restantes se distribuem de forma semelhante entre os demais (Apêndice~\ref{ap:eda}).
   \item \textbf{Os clientes não cobrem o mesmo período.} \numClientesDesdeUm{} clientes (entre eles o client08) têm
         dados desde 01/08; os demais começam entre \numInicioOutrosMin{} e \numInicioMaisTarde{} (o client01, em
-        \numInicioClienteA). Isso importa na Parte 2.
+        \numInicioClienteA). Essa diferença de cobertura será considerada nas comparações da Parte 2.
   \item \textbf{Pré-processamento:}
   \begin{itemize}
-    \item \textbf{Valores inválidos.} O arquivo não tem células vazias, mas usa $-1$ como marcador de teste que
+    \item \textbf{Valores inválidos.} Não encontramos células vazias, mas o arquivo usa $-1$ como marcador de teste que
           falhou: \numRemovidas{} linhas têm throughput $-1$ bit/s, RTT de $-1$ ou $-0{,}001$ s e/ou perda de $-1\%$
           (clientes 03, 04, 06 e 07; nenhuma do client01 ou do client08). Como nenhuma dessas grandezas pode ser
           negativa, removemos essas linhas inteiras (Apêndice~\ref{ap:preproc}). Remover só a medição inválida
-          manteria a outra metade do teste, mas deixaria as tabelas por variável com tamanhos diferentes; com
-          \numRemovidas{} de \numBruto{} linhas, o efeito é desprezível.
-    \item \textbf{Unidades.} Convertemos as unidades conforme a tabela acima. Isso não muda a forma das
-          distribuições, só deixa os parâmetros legíveis (um \emph{rate} da Gamma em bit/s seria da ordem de $10^{-9}$).
-    \item O código verifica (\texttt{assert}) que nenhum valor negativo sobra após a limpeza.
+          preservaria as outras medições do teste, mas produziria tamanhos de amostra diferentes por variável.
+          A remoção de \numRemovidas{} entre \numBruto{} linhas altera pouco o tamanho da amostra.
+    \item \textbf{Unidades.} Convertemos as unidades conforme a tabela acima. Essa conversão preserva a forma das
+          distribuições e facilita a leitura dos parâmetros (um \emph{rate} da Gamma em bit/s seria da ordem de $10^{-9}$).
+    \item O código verifica (\texttt{assert}) que não restam valores negativos após a limpeza.
   \end{itemize}
   \item \numPerdaZero\% dos testes têm perda exatamente 0.
 \end{itemize}
@@ -93,13 +98,13 @@ Para cada variável calculamos, por cliente e por servidor, média, mediana, var
 
 \paragraph{Por que esses quantis.}
 \begin{itemize}
-  \item Para \textbf{RTT e perda}, o que prejudica a experiência é a cauda superior: um RTT ou uma perda alta,
-        mesmo raros, travam videochamadas e jogos. Por isso usamos $q_{0,9}$, $q_{0,95}$ e $q_{0,99}$,
+  \item Para \textbf{RTT e perda}, o que prejudica a experiência é a cauda superior: valores altos de RTT ou perda,
+        mesmo pouco frequentes, podem prejudicar videochamadas e jogos. Por isso usamos $q_{0,9}$, $q_{0,95}$ e $q_{0,99}$,
         os mesmos percentis usados em SLAs de latência (p95, p99).
-  \item Para \textbf{throughput}, a cauda ruim fica à esquerda (vazão baixa). Por isso também calculamos
+  \item Para \textbf{throughput}, os valores mais desfavoráveis estão na cauda esquerda, onde a vazão é baixa. Por isso também calculamos
         $q_{0,01}$, $q_{0,05}$ e $q_{0,1}$ (Apêndice~\ref{ap:eda}).
-  \item A \textbf{mediana} acompanha a média porque as distribuições são muito assimétricas e multimodais.
-        A média sozinha engana: para o client01, média de \numMediaA{} Mbps contra mediana de \numMedianaA{} Mbps.
+  \item Apresentamos a \textbf{mediana} junto da média para descrever distribuições assimétricas e multimodais.
+        A diferença entre as duas medidas é expressiva no client01: média de \numMediaA{} Mbps contra mediana de \numMedianaA{} Mbps.
 \end{itemize}
 
 \begin{table}[H]\centering
@@ -116,7 +121,7 @@ só do servidor (RTT mediano por par no Apêndice~\ref{ap:robustez}):
         agregado, entregam cerca de \numRazaoVazaoDist$\times$ menos vazão, o que é coerente com o TCP: com mais RTT,
         a janela leva mais tempo para crescer.
 \end{itemize}
-A perda média é parecida entre servidores. Mas nos servidores 04--06 a mediana da perda é 0, com uma cauda maior
+A perda média é semelhante entre os servidores. Já nos servidores 04--06 a mediana da perda é 0, com uma cauda maior
 ($q_{0,99}$ de \numPerdaQNoveNoveDist\%).
 
 \begin{table}[H]\centering
@@ -128,11 +133,11 @@ Principais diferenças entre clientes:
 \begin{itemize}
   \item \textbf{Throughput:}
   \begin{itemize}
-    \item Os clientes 01, 02, 03, 04, 06, 07 e 09 têm mediana entre \numGigaMin{} e \numGigaMax{} Mbps, o que sugere
+    \item Os clientes 01, 02, 03, 04, 06, 07 e 09 têm mediana entre \numGigaMin{} e \numGigaMax{} Mbps, o que é compatível com
           um acesso gigabit.
     \item Os clientes 05, 08 e 10 têm mediana entre \numLentoMin{} e \numLentoMax{} Mbps.
     \item O client13 é quase constante (desvio de \numTrezeDesvio{} Mbps em torno de \numTrezeMediana{} Mbps): um
-          plano limitado a 600 Mbps.
+          comportamento compatível com um limite de 600 Mbps.
   \end{itemize}
   \item \textbf{RTT:} a mediana é quase igual para todos (\numRttMedMin--\numRttMedMax{} ms). A cauda depende de onde
         o cliente está em relação aos servidores 04--06. Os clientes 10 e 12 têm o maior $q_{0,99}$ (tabela acima) porque
@@ -140,26 +145,26 @@ Principais diferenças entre clientes:
         eles, os servidores 04--06 também são próximos. Além disso, na primeira semana
         (01--07/08), \numSemanaUmPct\% dos testes contra 04--06 dos demais clientes ficaram acima de 200 ms, contra
         \numDepoisPct\% depois: um evento de rede daquele período.
-  \item \textbf{Perda:} os clientes 05, 08 e 13 têm perda média acima de 5\%. O client12 quase não perde pacotes.
+  \item \textbf{Perda:} os clientes 05, 08 e 13 têm perda média acima de 5\%. O client12 apresenta as menores perdas.
 \end{itemize}
 
 \subsection{Clientes escolhidos: client01 vs client08}
 
-Escolhemos o \textbf{client01}, o melhor perfil (gigabit, perda média de \numPerdaA\%), e o \textbf{client08}, o
-pior (mediana de \numMedianaB{} Mbps e perda média de \numPerdaB\%, com $q_{0,99}$ de \numPerdaQBNoveNove\%).
+Escolhemos o \textbf{client01} e o \textbf{client08} pelo contraste entre seus desempenhos. O primeiro tem
+throughput compatível com acesso gigabit e perda média de \numPerdaA\%. O segundo apresenta mediana de
+\numMedianaB{} Mbps, perda média de \numPerdaB\% e $q_{0,99}$ de \numPerdaQBNoveNove\%.
 
-Os dois usam misturas de servidores parecidas. O server07 recebe \numServerSetePctA\% dos testes do client01 e \numServerSetePctB\% dos do client08
+A distribuição dos testes entre servidores é semelhante nos dois clientes. O server07 recebe \numServerSetePctA\% dos testes do client01 e \numServerSetePctB\% dos do client08
 (\numServerSeteA{} e \numServerSeteB{} testes), e os servidores 04--06 recebem \numDistPctA\% (client01) e
-\numDistPctB\% (client08). Os dois veem os servidores 04--06 a $\sim$\numDistNormal{} ms. Assim, as diferenças de
-throughput e perda refletem principalmente o acesso do cliente. Uma diferença importante: o client08 tem dados
+\numDistPctB\% (client08). Os dois veem os servidores 04--06 a $\sim$\numDistNormal{} ms. Essa semelhança ajuda a comparar os perfis de
+throughput e perda, mas é preciso considerar também o período de coleta: o client08 tem dados
 desde 01/08, e o client01 só a partir de \numInicioClienteA.
 
-\begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{figuras/eda_hist_box.png}
-\caption{Histogramas (topo) e boxplots (base) das cinco variáveis, client01 vs client08.}
-\end{figure}
+\grafico{eda_hist_box_throughput}{1}{Histogramas (topo) e boxplots (base), client01 vs client08. Throughput de download e upload.}
+\grafico{eda_hist_box_rtt}{1}{Histogramas (topo) e boxplots (base), client01 vs client08. RTT de download e upload.}
+\grafico{eda_hist_box_perda}{.43}{Histogramas (topo) e boxplots (base), client01 vs client08. Perda de pacotes.}
 
-O que os histogramas e boxplots mostram:
+Os histogramas e boxplots ajudam a detalhar esse contraste:
 \begin{itemize}
   \item \textbf{Throughput:} as distribuições são multimodais.
   \begin{itemize}
@@ -169,19 +174,18 @@ O que os histogramas e boxplots mostram:
   \end{itemize}
   \item \textbf{RTT:} é trimodal, com picos em $\sim$10 ms, $\sim$\numDistNormal{} ms e $\sim$220 ms. Os dois primeiros são os
         servidores próximos e distantes, iguais nos dois clientes. Entre estes dois clientes, o modo de
-        $\sim$220 ms é quase exclusivo do client08: \numAltoB{} testes, \textbf{todos entre 01 e 07/08}, antes de o
+        $\sim$220 ms é muito mais frequente na amostra do client08: \numAltoB{} testes, \textbf{todos entre 01 e 07/08}, antes de o
         client01 começar a medir. O client01 só começa em \numInicioClienteA, último dia do evento, e
-        \numAltoASemanaUm{} dos seus \numTestesASemanaUm{} testes nesse dia também ficaram em $\sim$220 ms. É o evento de rede da primeira semana, e não uma
-        característica do client08.
+        \numAltoASemanaUm{} dos seus \numTestesASemanaUm{} testes nesse dia também ficaram em $\sim$220 ms. A ocorrência nos dois clientes é compatível com um evento de rede naquele período.
   \item \textbf{Perda:} o client01 concentra-se em 0. O client08 tem um modo em torno de 3--4\% e outro em torno de 18--20\%.
 \end{itemize}
 
 \begin{figure}[H]\centering
 \includegraphics[width=\linewidth]{figuras/eda_scatter_rtt_throughput.png}
-\caption{Scatter de RTT $\times$ throughput (download), colorido por servidor.}
+\caption{Relação entre RTT e throughput de download, com cores por servidor.}
 \end{figure}
 
-O scatter de RTT $\times$ throughput mostra \textbf{aglomerados bem separados}: servidores próximos com RTT baixo e
+O gráfico de dispersão de RTT $\times$ throughput mostra \textbf{aglomerados bem separados}: servidores próximos com RTT baixo e
 throughput alto; servidores 04--06 com RTT de $\sim$\numDistNormal{} ms e throughput de cerca de 170 Mbps; e o grupo de
 $\sim$220 ms, com throughput ainda menor. A relação é inversa e não linear, como prevê o TCP
 (vazão $\propto$ janela/RTT).
@@ -193,9 +197,9 @@ $\sim$220 ms, com throughput ainda menor. A relação é inversa e não linear, 
 
 A série temporal revela uma \textbf{mudança de regime no client08 em \numRegimeData} (primeiro teste acima de
 400 Mbps às \numRegimeHora). Antes, a mediana do throughput é de \numLentoThr{} Mbps e a perda média de
-\numLentoPerda\%; depois, a média sobe para \numRapidoThr{} Mbps e a perda cai para \numRapidoPerda\%,
-provavelmente por troca de plano ou de equipamento. O client01 fica estável desde \numInicioClienteA, quando
-começam seus testes. Isso é importante para a divisão treino/teste (Seção~\ref{sec:bayes}).
+\numLentoPerda\%; depois, a média do throughput é de \numRapidoThr{} Mbps e a perda cai para \numRapidoPerda\%.
+Uma troca de plano ou equipamento é uma hipótese, mas não há metadados que comprovem a causa. O client01 fica estável desde \numInicioClienteA, quando
+começam seus testes. Essa mudança afeta a divisão entre treino e teste (Seção~\ref{sec:bayes}).
 
 \subsection{Modelos candidatos}
 
@@ -211,7 +215,7 @@ Perda & Binomial$(n_t{=}1000,\,p)$ & Proporção em $[0,1]$. Convertemos em cont
 \end{tabular}
 \end{table}
 
-A EDA já mostra que \textbf{nenhuma família unimodal descreve bem} os dados, porque eles são misturas induzidas
+A análise exploratória indica que \textbf{nenhuma família unimodal descreve bem} os dados, porque eles são misturas induzidas
 pelo servidor, pelo regime do cliente e pelo período. Mantemos os modelos acima porque o enunciado os exige para a
 parte Bayesiana e para o LRT, e discutimos as limitações na Seção~\ref{sec:disc1}.
 
@@ -223,7 +227,7 @@ parte Bayesiana e para o LRT, e discutimos as limitações na Seção~\ref{sec:d
 \begin{itemize}
   \item \textbf{Gamma} (shape $k$, rate $\beta$): o MLE de $k$ não tem forma fechada. Ele resolve
         $\log k-\psi(k)=\log\bar y-\frac1n\sum\log y_i$, e daí $\hat\beta=\hat k/\bar y$.
-        Resolvido numericamente com a função \texttt{gamma.fit} do SciPy, fixando a locação em 0.
+        Resolvemos essa equação numericamente com a função \texttt{gamma.fit} do SciPy, fixando a locação em 0.
   \item \textbf{Normal:} $\hat\mu=\bar y$ e $\hat\sigma^2=\frac1n\sum(y_i-\bar y)^2$, com divisor $n$ e não $n-1$.
   \item \textbf{Binomial}$(1000,p)$: $\hat p=\sum x_t/(n\cdot 1000)$, com as mesmas contagens $x_t$ usadas na
         verossimilhança.
@@ -238,95 +242,64 @@ A tabela completa, com as log-verossimilhanças, está no Apêndice~\ref{ap:mle}
 
 \paragraph{Diagnóstico de ajuste} (histograma com a densidade ajustada, mais QQ-plot):
 
-\begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{figuras/mle_ajuste_client01.png}
-\caption{Ajuste MLE --- client01.}
-\end{figure}
-\begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{figuras/mle_ajuste_client08.png}
-\caption{Ajuste MLE --- client08.}
-\end{figure}
+\grafico{mle_ajuste_client01_throughput}{1}{Histogramas e modelos MLE (topo), QQ-plots (base), client01. Throughput de download e upload.}
+\grafico{mle_ajuste_client01_rtt}{1}{Histogramas e modelos MLE (topo), QQ-plots (base), client01. RTT de download e upload.}
+\grafico{mle_ajuste_client01_perda}{.43}{Histogramas e modelos MLE (topo), QQ-plots (base), client01. Perda de pacotes.}
+\grafico{mle_ajuste_client08_throughput}{1}{Histogramas e modelos MLE (topo), QQ-plots (base), client08. Throughput de download e upload.}
+\grafico{mle_ajuste_client08_rtt}{1}{Histogramas e modelos MLE (topo), QQ-plots (base), client08. RTT de download e upload.}
+\grafico{mle_ajuste_client08_perda}{.43}{Histogramas e modelos MLE (topo), QQ-plots (base), client08. Perda de pacotes.}
 
-\begin{itemize}
-  \item \textbf{Throughput / Gamma:}
-  \begin{itemize}
-    \item $\hat k$ fica entre \numKMin{} e \numKMax, então a Gamma ajustada é unimodal e larga: espalha massa
-          entre 0 e 1000 Mbps e não captura nenhum modo.
-    \item O QQ-plot tem forma de escada: patamares nos modos ($\sim$90, $\sim$170, $\sim$900 Mbps) e uma cauda
+\paragraph{Throughput / Gamma.}
+
+    $\hat k$ fica entre \numKMin{} e \numKMax, e a Gamma ajustada fica ampla: distribui massa
+          entre 0 e 1000 Mbps sem representar os modos observados.
+    O QQ-plot tem forma de escada: patamares nos modos ($\sim$90, $\sim$170, $\sim$900 Mbps) e uma cauda
           teórica bem mais longa que a real, porque o throughput é limitado pela capacidade do enlace
           ($\sim$940 Mbps) e a Gamma não tem esse teto.
-    \item A média é bem estimada, que é o que o MLE da Gamma garante ($\hat k/\hat\beta=\bar y$). A forma não é.
-  \end{itemize}
-  \item \textbf{RTT / Normal:}
-  \begin{itemize}
-    \item A Normal ajustada é larga ($\sigma$ entre \numSigMin{} e \numSigMax{} ms) e põe massa em RTT negativo, o
+    O ajuste reproduz a média amostral ($\hat k/\hat\beta=\bar y$), mas não a forma da distribuição.
+
+  \paragraph{RTT / Normal.}
+
+    A Normal ajustada é larga ($\sigma$ entre \numSigMin{} e \numSigMax{} ms) e atribui probabilidade a RTT negativo, o
           que é fisicamente impossível.
-    \item O QQ-plot mostra três patamares (10 / \numDistNormal{} / 220 ms). O ajuste é ruim nas duas caudas.
-  \end{itemize}
-  \item \textbf{Perda / Binomial:}
-  \begin{itemize}
-    \item A Binomial$(1000,\hat p)$ tem variância $1000\,\hat p(1-\hat p)$: \numVarBinomA{} para o client01 e
+    O QQ-plot mostra três patamares (10 / \numDistNormal{} / 220 ms). O ajuste é ruim nas duas caudas.
+
+  \paragraph{Perda / Binomial.}
+
+    A Binomial$(1000,\hat p)$ tem variância $1000\,\hat p(1-\hat p)$: \numVarBinomA{} para o client01 e
           \numVarBinomB{} para o client08.
-    \item A variância real das contagens é \numVarContA{} e \numVarContB: há \textbf{sobredispersão} de
+    As variâncias observadas das contagens são \numVarContA{} e \numVarContB, respectivamente: há \textbf{sobredispersão} de
           \numSobreMin--\numSobreMax$\times$.
-    \item A pmf é um pico estreito em $1000\hat p$, enquanto os dados têm massa em 0 e cauda até \numCaudaPerda{}
+    A função de massa de probabilidade concentra-se em $1000\hat p$, enquanto os dados têm massa em 0 e cauda até \numCaudaPerda{}
           perdas em 1000. O QQ-plot é quase vertical.
-    \item Isso indica que $p$ varia de teste para teste e não é constante.
-  \end{itemize}
-\end{itemize}
+    Isso indica que $p$ varia de teste para teste e não é constante.
 
-\paragraph{Comparação quantitativa com alternativas.} Para medir o quanto os modelos escolhidos se afastam dos dados,
-comparamos o AIC ($2\cdot\text{parâmetros}-2\ell$; menor é melhor) com alternativas sugeridas pelos gráficos: a
-log-normal, uma mistura de 2 log-normais (ajustada por EM) e, para a perda, a Beta-Binomial, em que $p$ varia entre
-testes. A tabela mostra o $\Delta$AIC em relação ao melhor modelo de cada linha (tabela completa, com $\ell$, no
-Apêndice~\ref{ap:mle}).
+\paragraph{Comparação complementar de modelos.} Como diagnóstico adicional, comparamos por AIC os
+modelos principais com log-normal, mistura de duas log-normais e Beta-Binomial (Apêndice~\ref{ap:mle}).
+As alternativas descrevem melhor a forma dos dados. Mantemos os modelos principais para a inferência conjugada
+e os LRTs especificados, discutindo suas limitações. A assimetria à direita motiva a Gamma no client08,
+mas não demonstra um bom ajuste; no client01, a assimetria é à esquerda.
 
-\begin{table}[H]\centering
-\caption{$\Delta$AIC de cada modelo (0 = melhor; diferenças acima de 10 já são decisivas).}
-\input{tabelas/corpo_comparacao_modelos.tex}
-\end{table}
-
-\begin{itemize}
-  \item Em todas as variáveis contínuas, a \textbf{mistura de 2 log-normais} vence com folga, o que confirma
-        numericamente a multimodalidade vista nos gráficos. Os modelos usados (Gamma no throughput, Normal no RTT)
-        ficam entre \numDAicEscolhidoMin{} e \numDAicEscolhidoMax{} pontos de AIC acima dela.
-  \item No RTT, a Normal é o \textbf{pior} dos quatro modelos nos dois clientes: a log-normal e a Gamma, que respeitam
-        RTT positivo e a assimetria, são melhores.
-  \item A Gamma foi escolhida pela assimetria à direita, que vale para o client08 (coeficiente de assimetria de
-        \numSkewDlB{} no download e \numSkewUlB{} no upload). O throughput do client01 é assimétrico \textbf{à
-        esquerda} ($\numSkewDlA$ e $\numSkewUlA$), porque a maior parte dos testes fica perto do teto de $\sim$900 Mbps
-        e a cauda vai para valores baixos. Por isso, no client01, até a Normal tem AIC menor que a Gamma
-        ($\Delta$AIC \numAicNormalDlA{} contra \numAicGammaDlA{} no download e \numAicNormalUlA{} contra
-        \numAicGammaUlA{} no upload). A Gamma é imposta pelo par conjugado do enunciado, não pelos dados do client01.
-  \item Na perda, a \textbf{Beta-Binomial} vence a Binomial por \numDAicBinomMin--\numDAicBinomMax{} pontos,
-        confirmando a sobredispersão.
-\end{itemize}
-Mantivemos Gamma, Normal e Binomial porque a inferência conjugada da Seção 4 e os testes da Parte 2 do enunciado
-são definidos para elas; a mistura e a Beta-Binomial não têm prior conjugada simples e exigiriam métodos numéricos
-(por exemplo, MCMC). As conclusões que dependem só da média (MLE, preditiva média, LRT de médias) são as mais
-confiáveis; as que dependem da forma (variância preditiva, quantis) devem ser lidas com cautela.
-
-\subsection{Inferência Bayesiana}\label{sec:bayes}
+\subsection{Inferência bayesiana}\label{sec:bayes}
 
 \paragraph{Divisão treino/teste.} Usamos 70\%/30\% em \textbf{ordem cronológica} dentro de cada cliente
-(client01: \numTreinoA/\numTesteA; client08: \numTreinoB/\numTesteB), porque o enunciado fala em prever o
-``período de teste''. O treino do client08 vai até \numFimTreinoB, com \numTreinoRapidosB{} testes acima de
-400 Mbps. Como comparação, repetimos tudo com uma \textbf{divisão aleatória} (semente 42).
+(client01: \numTreinoA/\numTesteA; client08: \numTreinoB/\numTesteB), para avaliar a previsão em um
+período posterior ao usado no ajuste. O treino do client08 vai até \numFimTreinoB, com \numTreinoRapidosB{} testes acima de
+400 Mbps. Para comparação, repetimos a análise com uma \textbf{divisão aleatória} (semente 42).
 
 \paragraph{Parâmetro conhecido.} Como pede o enunciado (Seções 4.1 e 4.3), a variância da likelihood Normal e o
 shape da likelihood Gamma são os \textbf{MLE da Seção 3.2} ($\hat\sigma^2$ e $\hat k$ estimados com todos os testes
-do cliente). Isso usa um pouco de informação do período de teste. Por isso também rodamos a variante com $\sigma^2$
+do cliente). Essa escolha incorpora informação do período de teste. Para avaliar seu efeito, repetimos o cálculo com $\sigma^2$
 e $k$ estimados só no treino (Tabela~\ref{tab:parconhecido}).
 
 \paragraph{Priors (fracamente informativas).}
 \begin{itemize}
-  \item \textbf{RTT:} $\mu\sim\mathcal N(\mu_0=50,\ \tau_0^2=100^2)$ em ms. RTTs de Internet ficam tipicamente
-        entre 0 e 300 ms; um desvio de 100 ms cobre essa faixa sem favorecer valores. A precisão da prior
+  \item \textbf{RTT:} $\mu\sim\mathcal N(\mu_0=50,\ \tau_0^2=100^2)$ em ms. Essa prior é ampla na escala considerada e também admite médias negativas. A precisão da prior
         ($10^{-4}$) é desprezível frente à dos dados ($n/\sigma^2\approx \numPrecDados$).
   \item \textbf{Throughput:} $\beta\sim\mathrm{Gamma}(a_0=1,\ b_0=1)$. O peso da prior em $a_n=a_0+nk$ é 1, contra
         $nk$ entre \numNkMinA{} e \numNkMaxA{} no client01 e entre \numNkMinB{} e \numNkMaxB{} no client08. É uma
         exponencial de cauda longa em $\beta$.
-  \item \textbf{Perda:} $p\sim\mathrm{Beta}(1,1)$, uniforme em $[0,1]$, não informativa.
+  \item \textbf{Perda:} $p\sim\mathrm{Beta}(1,1)$, uniforme em $[0,1]$ na parametrização de $p$.
 \end{itemize}
 
 \paragraph{Likelihoods.} $r_i\mid\mu\sim\mathcal N(\mu,\hat\sigma^2)$;\quad
@@ -370,12 +343,12 @@ cronológico, $n=\numExN$, $\bar r=\numExRBar$ ms, $\sigma^2=\hat\sigma^2_{\math
 A variância preditiva soma duas incertezas de natureza diferente (eq.~6 do enunciado):
 \begin{itemize}
   \item $\sigma^2$ é a \textbf{incerteza aleatória}: a variação natural de um teste para o outro, mesmo que $\mu$
-        fosse conhecido exatamente. Ela não diminui com mais dados.
-  \item $\tau_n^2$ é a \textbf{incerteza epistêmica}: o que ainda não sabemos sobre $\mu$ depois de ver o treino.
+        fosse conhecido exatamente. Essa componente não diminui com o tamanho da amostra.
+  \item $\tau_n^2$ é a \textbf{incerteza epistêmica}: a incerteza sobre $\mu$ que permanece após observar o treino.
         Ela cai aproximadamente como $\sigma^2/n$.
 \end{itemize}
-Com $n=\numExN$, a parcela aleatória responde por \numExPctAleat\% da variância preditiva: prever um RTT individual é
-difícil não porque $\mu$ seja incerto, mas porque os testes variam muito entre si. O intervalo preditivo de 95\%
+Com $n=\numExN$, a parcela aleatória responde por \numExPctAleat\% da variância preditiva: a variação entre
+os testes responde pela maior parte da incerteza ao prever um RTT individual. O intervalo preditivo de 95\%
 ($\mu_n\pm1{,}96\sqrt{\numExVarPred}$, de $\numExLo$ a $\numExHi$ ms) inclui RTT negativo, outra evidência de que a
 Normal não é adequada para esta variável (Seção 4.1).
 
@@ -386,41 +359,40 @@ divisão cronológica (throughput em Mbps, RTT em ms, perda em fração).}
 \end{table}
 
 \paragraph{Verificação das fórmulas.} Para cada caso, o script simula $4\times10^5$ valores de $\theta$ da posterior e,
-para cada um, uma nova observação da likelihood. A média e a variância simuladas coincidem com as fórmulas fechadas
+para cada um, uma nova observação da likelihood. A média e a variância simuladas ficam próximas dos valores das fórmulas fechadas
 da preditiva (erro relativo máximo de \numErroMC\%; tabela no Apêndice~\ref{ap:bayes}). O código também exige
 $a_n>2$ na Gamma--Gamma, condição para a média e a variância preditivas existirem (eqs.~24--25 do enunciado).
 
-\begin{figure}[H]\centering
-\includegraphics[width=\linewidth]{figuras/bayes_preditiva_vs_teste.png}
-\caption{Preditiva posterior (vermelho) vs.\ histograma dos dados de teste --- divisão cronológica.}
-\end{figure}
+\grafico{bayes_preditiva_vs_teste_throughput}{1}{Preditiva posterior (vermelho) e dados de teste; client01 acima e client08 abaixo. Throughput de download e upload.}
+\grafico{bayes_preditiva_vs_teste_rtt}{1}{Preditiva posterior (vermelho) e dados de teste; client01 acima e client08 abaixo. RTT de download e upload.}
+\grafico{bayes_preditiva_vs_teste_perda}{.43}{Preditiva posterior (vermelho) e dados de teste; client01 acima e client08 abaixo. Perda de pacotes.}
 
-\paragraph{Comparação com o teste.}
-\begin{itemize}
-  \item \textbf{client01 (estacionário):}
-  \begin{itemize}
-    \item As médias preditivas acertam o teste com erro de até \numErroPredA\% em throughput e RTT.
-    \item A variância preditiva de throughput superestima a real (\numVarPredDlA{} contra \numVarTesteDlA), porque a
-          Gamma com $k$ pequeno tem cauda mais pesada que os dados.
-    \item Para a perda, a média preditiva (\numPredPerdaA\%) fica próxima da observada (\numTestePerdaA\%). Mas a
-          variância preditiva Beta-Binomial é \numRazaoVarPerdaA$\times$ menor que a real. Parte disso é
-          sobredispersão, mas boa parte é efeito da escolha de $n_t$ (ver abaixo).
-  \end{itemize}
-  \item \textbf{client08 (mudança de regime):} a previsão de throughput e perda falha. O treino (até
-        \numFimTreinoB) é todo do regime ``lento''; o teste é do regime ``rápido''. A média preditiva do throughput
-        de download é \numPredDlB{} Mbps, contra \numTesteDlB{} Mbps no teste, e a da perda é \numPredPerdaB\%,
-        contra \numTestePerdaB\%. Nenhum modelo IID prevê uma quebra estrutural. O RTT, que não depende do plano,
-        continua bem previsto (\numPredRttB{} contra \numTesteRttB{} ms).
-  \item \textbf{Divisão aleatória:} para o client08 a preditiva acerta a média de throughput (\numAleatPredDlB{}
-        contra \numAleatTesteDlB{} Mbps) e de perda (\numAleatPredPerdaB\% contra \numAleatTestePerdaB\%). Isso
-        confirma que a falha anterior vem da não-estacionariedade e não da conjugação.
-\end{itemize}
+\paragraph{Comparação com o teste.} Os resultados diferem bastante entre os dois clientes. No
+\textbf{client01}, cujo desempenho é mais estável, as médias preditivas de throughput e RTT apresentam erro
+de até \numErroPredA\% em relação ao teste. A variância do throughput, porém, é superestimada:
+\numVarPredDlA{} contra \numVarTesteDlA. A Gamma ajustada tem uma cauda mais pesada que a observada.
+Para a perda, a média preditiva de \numPredPerdaA\% se aproxima dos \numTestePerdaA\% observados,
+mas a variância da preditiva Beta-Binomial é \numRazaoVarPerdaA$\times$ menor que a amostral.
+Essa diferença está relacionada à sobredispersão e à escolha de $n_t$, examinada adiante.
+
+No \textbf{client08}, a divisão cronológica expõe a mudança de regime. O treino vai até \numFimTreinoB{}
+e contém apenas observações do regime lento. O teste reúne \numTesteRegimeLentoB{} observações anteriores
+à mudança e \numTesteRegimeRapidoB{} posteriores. Nesse cenário, a média preditiva do download é
+\numPredDlB{} Mbps, enquanto a média do teste é \numTesteDlB{} Mbps; para a perda, são
+\numPredPerdaB\% e \numTestePerdaB\%, respectivamente. A suposição de observações IID não representa
+essa mudança. Já a média do RTT fica mais próxima da observada: \numPredRttB{} contra \numTesteRttB{} ms.
+
+Com a \textbf{divisão aleatória}, as médias preditivas do client08 se aproximam das médias de teste:
+\numAleatPredDlB{} contra \numAleatTesteDlB{} Mbps no throughput e \numAleatPredPerdaB\% contra
+\numAleatTestePerdaB\% na perda. Ao distribuir observações dos dois regimes entre treino e teste,
+essa divisão facilita estimar a média agregada. O resultado ajuda a entender a falha da divisão
+cronológica, mas não demonstra capacidade de prever uma mudança de regime.
 
 \paragraph{Parâmetro conhecido: Seção 3.2 vs treino.}
 
 \begin{table}[H]\centering
 \caption{Preditiva com o parâmetro conhecido ($k$ ou $\sigma^2$) da Seção 3.2 (todos os dados) e só do treino. A
-média preditiva é a mesma nos dois casos (diferença $<0{,}1\%$, conferida pelo script).}
+média preditiva é praticamente a mesma nos dois casos (diferença $<0{,}1\%$, conferida pelo script).}
 \label{tab:parconhecido}
 \input{tabelas/bayes_param_conhecido.tex}
 \end{table}
@@ -430,13 +402,13 @@ média preditiva é a mesma nos dois casos (diferença $<0{,}1\%$, conferida pel
         para qualquer $k$, porque $a_n=1+nk$.
   \item A variância muda muito no client08: com o $k$ da Seção 3.2 (\numKTresDoisB, que mistura os dois regimes) a
         variância preditiva do download é \numVarPredDlB; com o $k$ do treino (\numKTreinoB, só o regime lento) é
-        \numVarTreinoDlB. Nenhuma das duas chega perto da variância real do teste (\numVarTesteDlB), de novo por
-        causa da mudança de regime.
-  \item No client01, estável, os dois $k$ são quase iguais (\numKTresDoisA{} e \numKTreinoA), e a escolha não importa.
+        \numVarTreinoDlB. As duas ficam distantes da variância observada no teste (\numVarTesteDlB), em um teste que também inclui
+        a mudança de regime.
+  \item No client01, estável, os dois $k$ são quase iguais (\numKTresDoisA{} e \numKTreinoA), com pouco efeito sobre os resultados.
 \end{itemize}
 
 \paragraph{Efeito da escolha de $n_t$.} O enunciado pede fixar um número de pacotes por teste ($n_t=1000$) para usar
-a Binomial. Esse número é arbitrário e controla quase toda a incerteza do modelo: a posterior de $p$ tem variância
+a Binomial. Esse número é uma escolha de modelagem e influencia diretamente a incerteza estimada: a posterior de $p$ tem variância
 $\approx p(1-p)/n_{\mathrm{tot}}$ e a variância preditiva da fração é $\approx p(1-p)/n_\star$. Repetimos a análise
 com $n_t\in\{100, 1000, 10000\}$:
 
@@ -449,7 +421,7 @@ com $n_t\in\{100, 1000, 10000\}$:
   \item A média da posterior quase não muda (\numNtMediaCem\% com $n_t=100$, \numNtMediaMil\% com $n_t=1000$, no
         client01), mas a largura do intervalo de 95\% cai \numNtLarg$\times$ a cada fator 10 em $n_t$. A precisão da
         posterior é, em boa parte, um efeito da escolha de $n_t$.
-  \item Para o client01, com $n_t=100$ a variância preditiva (\numNtVarCem) fica próxima da variância real do teste
+  \item Para o client01, com $n_t=100$ a variância preditiva (\numNtVarCem) fica próxima da variância observada no teste
         (\numNtVarTeste); com $n_t=1000$, fica \numNtRazaoMil$\times$ menor. Logo, a ``sobredispersão'' medida
         depende de $n_t$, e o modelo Binomial não identifica $n_t$: ele teria de ser medido (por exemplo, a partir do
         throughput e da duração do teste), não fixado.
@@ -465,10 +437,10 @@ conhecido):
   \item client01, $p$ da perda: \numPostPerdaA{} contra \numMlePerdaA.
 \end{itemize}
 Isso é esperado: a média da posterior é uma média ponderada pelas precisões (eq.~5 do enunciado), e o peso dos
-dados ($n$ = \numTreinoA--\numTreinoB) esmaga o da prior.
+dados ($n$ = \numTreinoA--\numTreinoB) é muito maior que o da prior.
 
-Para tornar o efeito da prior visível, repetimos o cálculo com só as $n=5$ primeiras observações do treino e com
-uma \textbf{prior forte e propositalmente errada}: $\mathcal N(200,1)$ para RTT, Gamma$(5000,5000)$ para $\beta$ e
+Para observar melhor a influência da prior, repetimos o cálculo com só as $n=5$ primeiras observações do treino e com
+uma \textbf{prior forte e centrada em valores distantes dos observados}: $\mathcal N(200,1)$ para RTT, Gamma$(5000,5000)$ para $\beta$ e
 Beta$(500,500)$ para perda. Para manter a comparação coerente, o parâmetro conhecido ($\sigma^2$ ou $k$) é
 reestimado com as mesmas $n$ observações. A tabela do client01 está abaixo; a do client08, no
 Apêndice~\ref{ap:bayes}.
@@ -480,23 +452,22 @@ $\theta$ é $\beta$ (throughput, Mbps$^{-1}$), $\mu$ (RTT, ms) ou $p$ (perda).}
 \end{table}
 
 \begin{itemize}
-  \item Com prior fraca, mesmo $n=5$ fica perto do MLE (RTT down: \numSensFracaRtt{} contra \numSensMleRtt). A
+  \item Com a prior fraca, a estimativa já se aproxima do MLE com $n=5$ (RTT down: \numSensFracaRtt{} contra \numSensMleRtt). A
         diferença é maior que com $n$ grande porque, com 5 pontos, a precisão dos dados é baixa e a prior centrada
-        em 50 ms ainda puxa a média.
+        em 50 ms ainda desloca a média posterior em sua direção.
   \item Com prior forte, a posterior é dominada pela prior quando $n$ é pequeno.
-  \item Com $n$ grande, a prior Beta forte é ``lavada'' pelos dados: \numNTotA{} pacotes contra 1000 pseudo-pacotes.
+  \item Com $n$ grande, a influência da prior Beta forte diminui diante dos dados: \numNTotA{} pacotes contra 1000 pseudo-pacotes.
   \item A prior Normal com $\tau_0=1$ ms continua dominando mesmo com $n=\numTreinoA$, porque sua precisão (1) é
         maior que a dos dados ($\approx\numPrecDados$).
 \end{itemize}
 
 \section{Discussão e conclusão (parte 1)}\label{sec:disc1}
 
-\begin{itemize}
-  \item \textbf{Os dados são misturas.} Throughput e RTT são determinados principalmente por (i) qual servidor foi
+
+  \paragraph{Os dados são misturas.} Os padrões de throughput e RTT estão associados principalmente a (i) qual servidor foi
         usado e a distância do par cliente--servidor, (ii) o regime de acesso do cliente e (iii) eventos de rede no
-        tempo, como a primeira semana de agosto. Distribuições unimodais (Gamma, Normal) acertam a média, que é o
-        que o MLE dessas famílias iguala, mas não a forma.
-  \item \textbf{Limitações:}
+        tempo, como a primeira semana de agosto. Distribuições unimodais (Gamma, Normal) reproduzem a média amostral pelo ajuste MLE, mas não representam bem a forma das distribuições.
+  \paragraph{Limitações.}
   \begin{itemize}
     \item A Normal admite RTT negativo e ignora a multimodalidade.
     \item A Gamma não tem o teto de capacidade do enlace.
@@ -505,43 +476,44 @@ $\theta$ é $\beta$ (throughput, Mbps$^{-1}$), $\mu$ (RTT, ms) ou $p$ (perda).}
     \item O pressuposto IID falha. A autocorrelação entre testes consecutivos (lag 1) é baixa no throughput e no
           RTT do client01 ($\le\numRhoMaxA$), mas é de \numRhoPerdaMin--\numRhoPerdaMax{} na perda dos dois clientes
           e de \numRhoThrBMin--\numRhoThrBMax{} no throughput do client08, por causa da mudança de regime. Pela
-          aproximação AR(1), $n_{\mathrm{ef}}=n(1-\rho_1)/(1+\rho_1)$, o throughput do client08 equivale a só
-          \numNefMinB--\numNefMaxB{} observações independentes, e não a \numNB{} (Apêndice~\ref{ap:robustez}).
+          expressão heurística AR(1), $n_{\mathrm{ef}}=n(1-\rho_1)/(1+\rho_1)$, obteríamos
+          \numNefMinB--\numNefMaxB{} para o throughput do client08, em vez de \numNB{}.
+          Como há mudança de regime, esse valor não é uma estimativa validada de observações independentes
+          (Apêndice~\ref{ap:robustez}).
   \end{itemize}
-  \item \textbf{Melhorias possíveis:} a comparação por AIC mostra que mistura de log-normais (throughput e RTT) e
-        Beta-Binomial (perda) descrevem muito melhor os dados; usá-las na parte Bayesiana exigiria MCMC. Também
-        valeria modelar por grupo de servidor, medir $n_t$ em vez de fixá-lo e tratar o tempo explicitamente (ponto
-        de mudança).
-  \item \textbf{MLE vs Bayes:} com centenas de observações e priors fracas, os dois coincidem. A prior só importa
-        com poucos dados ou quando é muito concentrada.
-  \item \textbf{Previsão Bayesiana vs teste:} no client01, estável, as médias preditivas acertam o teste (erro de até
+  \paragraph{Melhorias possíveis.} A comparação por AIC mostra que mistura de log-normais (throughput e RTT) e
+        Beta-Binomial (perda) descrevem melhor os dados entre os candidatos examinados. Uma extensão bayesiana
+        desses ajustes exigiria especificar novos parâmetros e métodos de inferência, fora da análise conjugada
+        realizada. Também valeria modelar por grupo de servidor e tratar o tempo explicitamente.
+  \paragraph{MLE e Bayes.} Com centenas de observações e as priors fracas adotadas, as estimativas ficam próximas. A influência da prior é mais visível
+        com poucos dados ou quando ela é muito concentrada.
+  \paragraph{Previsão bayesiana e dados de teste.} No client01, estável, as médias preditivas ficam próximas das observadas no teste (erro de até
         \numErroPredA\%), mas as variâncias não: a do throughput é superestimada e a da perda fica
         \numRazaoVarPerdaA$\times$ abaixo da real. No client08, a previsão cronológica falha
-        (\numPredDlB{} contra \numTesteDlB{} Mbps no download) porque o treino é todo do regime antigo; com a divisão
-        aleatória ela volta a acertar (\numAleatPredDlB{} contra \numAleatTesteDlB{} Mbps). A conjugação funciona; o
-        que falha é a suposição de dados estacionários.
-  \item \textbf{Hipóteses iniciais, revisitadas:}
+        (\numPredDlB{} contra \numTesteDlB{} Mbps no download) porque o treino é do regime anterior e o teste abrange a transição; com a divisão
+        aleatória, a média preditiva volta a se aproximar da média de teste (\numAleatPredDlB{} contra \numAleatTesteDlB{} Mbps). As fórmulas conjugadas continuam válidas dentro do modelo, mas a hipótese de dados estacionários não descreve esse comportamento.
+  \paragraph{Hipóteses iniciais, revisitadas.}
   \begin{itemize}
-    \item \emph{Gamma para throughput:} só em parte. Serve para o client08 (assimétrico à direita), mas o client01 é
+    \item \emph{Gamma para throughput:} a assimetria positiva do client08 motiva a escolha, mas o ajuste não captura seus modos. O client01 é
           assimétrico à esquerda e nele até a Normal tem AIC menor.
     \item \emph{Servidores próximos e distantes:} confirmada, com a ressalva de que a distância é do par
           cliente--servidor (04--06 ficam a $\sim$\numDistOnzeTreze{} ms dos clientes 11 e 13).
     \item \emph{Perda perto de zero com cauda longa:} confirmada. A mediana é \numPerdaMediana\% e
           \numPerdaAbaixoUm\% dos testes perdem menos de 1\%, mas $q_{0,99}$ chega a \numPerdaQNoveNove\%. A
           variação entre testes é muito maior que a da Binomial (sobredispersão de \numSobreMin--\numSobreMax$\times$).
-    \item \emph{Clientes diferem em throughput e perda, não em RTT:} confirmada. Na Parte 2, o RTT só difere por um
-          evento temporal, e o throughput difere (no download, sobretudo por causa do plano antigo do client08). A
+    \item \emph{Clientes diferem em throughput e perda, não em RTT:} parcialmente apoiada. A diferença de RTT
+          agregado é sensível ao período analisado; isso não demonstra igualdade entre os clientes. A diferença de
+          throughput é sensível ao regime de desempenho do client08. A
           perda não foi testada formalmente, mas a EDA mostra média de \numPerdaA\% no client01 contra
           \numPerdaB\% no client08.
   \end{itemize}
-\end{itemize}
+
 
 \section{Parte 2 --- Testes de razão de verossimilhança}
 
-\paragraph{Escolha.} client01 (A, $n_A=\numNA$) vs client08 (B, $n_B=\numNB$). Pela EDA, o throughput é muito
-diferente (a média do client01, \numMediaA{} Mbps, é \numRazaoThr$\times$ a do client08). O RTT parece semelhante
-(medianas praticamente iguais), pois os dois veem os servidores à mesma distância. Então esperamos rejeitar $H_0$ com folga para
-throughput e ter um teste mais interessante para RTT. Fizemos o teste para download e upload, ou seja,
+\paragraph{Escolha.} client01 (A, $n_A=\numNA$) vs client08 (B, $n_B=\numNB$). Pela EDA, o throughput apresenta diferenças expressivas (a média do client01, \numMediaA{} Mbps, é \numRazaoThr$\times$ a do client08). O RTT parece semelhante
+(medianas praticamente iguais), pois os dois veem os servidores à mesma distância. Esse contraste motiva investigar a rejeição de $H_0$ para
+throughput e verificar se a semelhança das medianas de RTT também aparece na comparação das médias. Fizemos o teste para download e upload, ou seja,
 \textbf{\numNTestes{} testes} no total.
 
 \subsection{LRT Gamma (throughput), \texorpdfstring{$k$}{k} conhecido}
@@ -570,8 +542,8 @@ onde $C$ não depende de $\beta$. Derivando, $\hat\beta=k/\bar y$.
   \]
   \item \textbf{Resultado.} $\hat k$ é o MLE da Gamma na amostra conjunta, ou seja, o MLE de $k$ sob $H_0$
         (\numKHZeroDl{} no download). Sob $H_1$ ($k$ comum, $\beta_A\neq\beta_B$), o MLE de $k$ maximiza o perfil
-        $\ell(k)$ com $\hat\beta_g=k/\Yb_g$ e vale \numKHUmDl: misturar dois clientes com médias diferentes infla a
-        dispersão da amostra conjunta e puxa $\hat k$ para baixo. Com o $k$ de $H_1$, $W$ do download subiria de
+        $\ell(k)$ com $\hat\beta_g=k/\Yb_g$ e vale \numKHUmDl: misturar dois clientes com médias diferentes aumenta a
+        dispersão da amostra conjunta e reduz $\hat k$. Com o $k$ de $H_1$, $W$ do download subiria de
         \numWDl{} para \numWKHUmDl. Como $W$ é proporcional a $k$, nossa escolha de estimar $k$ sob $H_0$ é \textbf{conservadora} (comparação com o LRT completo na
         Seção~\ref{sec:lrtnum}) e
         não muda nenhuma decisão. Os valores de $\bar Y_A$, $\bar Y_B$, $\ell_0$, $\ell_1$ e $W_{\mathrm{obs}}$ estão
@@ -606,7 +578,7 @@ Para uma amostra Normal, $\ell(\mu)=-\frac n2\log(2\pi\sigma^2)-\frac{1}{2\sigma
 
 A tabela abaixo traz, para cada variável, as log-verossimilhanças maximizadas sob $H_0$ ($\ell_0=\log L_0$) e sob
 $H_1$ ($\ell_1=\log L_1$), $\log\Lambda=\ell_0-\ell_1$ e $W_{\mathrm{obs}}=-2\log\Lambda$. $\Lambda$ é reportado em
-escala log porque, no download, $\Lambda\approx e^{\numLogLambdaDl}$, pequeno demais para ser útil. O valor crítico é
+escala log porque, no download, $\Lambda\approx e^{\numLogLambdaDl}$, o que torna a escala logarítmica mais conveniente para apresentar o resultado. O valor crítico é
 $\chi^2_{1;0{,}95}=\numCrit$ ($\alpha=0{,}05$). Como são \numNTestes{} testes, a coluna ``p Bonferroni'' traz o
 p-valor multiplicado por \numNTestes, que controla em 5\% a chance de pelo menos um falso positivo.
 
@@ -619,61 +591,32 @@ O código calcula $\ell_0$ e $\ell_1$ diretamente das log-densidades (\texttt{sc
 \texttt{assert}, que a fórmula fechada de $W$ dos itens 6.1.3 e 6.2.3 coincide com $-2(\ell_0-\ell_1)$ nos próprios
 dados (função \texttt{lrt} em \texttt{analise.py}).
 
-\paragraph{LRT plug-in vs LRT completo.} O enunciado trata $k$ e $\sigma^2$ como \textbf{conhecidos}, e as
-fórmulas dos itens 6.1.3 e 6.2.3 usam um único valor estimado nos dois lados da razão: são LRTs \emph{plug-in}
-(condicionais a esse valor). No LRT completo, o parâmetro de incômodo é estimado de novo sob cada hipótese:
-\begin{itemize}
-  \item \textbf{Gamma:} $\hat k_{H_0}$ (amostra conjunta) no numerador e $\hat k_{H_1}$ (perfil com $\beta_A\neq\beta_B$)
-        no denominador, e $W=-2[\ell_0(\hat k_{H_0})-\ell_1(\hat k_{H_1})]$.
-  \item \textbf{Normal:} $\hat\sigma_0^2=\frac1n\sum(y_i-\Yb)^2$ sob $H_0$ e $\hat\sigma_1^2$ (variância dentro dos
-        grupos) sob $H_1$. Daí $W=n\log(\hat\sigma_0^2/\hat\sigma_1^2)$. Como
-        $\hat\sigma_0^2=\hat\sigma_1^2+\frac{n_An_B}{n^2}(\Yb_A-\Yb_B)^2$, vale $W_{\text{completo}}=n\log(1+W_{\text{plug-in}}/n)$,
-        identidade conferida no código: para $W\ll n$ os dois quase coincidem.
-\end{itemize}
-
-\begin{table}[H]\centering
-\caption{LRT plug-in (fórmulas do enunciado) vs LRT completo (parâmetro de incômodo estimado sob cada hipótese).}
-\input{tabelas/lrt_completo.tex}
-\end{table}
-
-No throughput, o $W$ completo (\numWCompletoDl{} no download e \numWCompletoUl{} no upload) fica entre o plug-in com
-$\hat k_{H_0}$ (\numWDl{} e \numWUl) e o plug-in com $\hat k_{H_1}$, confirmando que a fórmula do enunciado com
-$\hat k_{H_0}$ é conservadora. No RTT, com $n=\numNTotal$, a diferença é desprezível (\numWCompletoRttDl{} contra
-\numWRttDl{} no download). As quatro decisões são as mesmas nas duas versões. Mantemos as fórmulas do enunciado como
-resposta principal porque é o que os itens 6.1 e 6.2 pedem.
-
-\paragraph{Correção pela dependência.} O LRT supõe observações independentes, mas os testes são
-autocorrelacionados (Seção~\ref{sec:disc1}). Sob um modelo AR(1), a variância de cada média amostral é inflada por
-$f=(1+\rho_1)/(1-\rho_1)$. Como $W\propto(\Yb_A-\Yb_B)^2/(1/n_A+1/n_B)$, a versão corrigida é
-\[
-  W_{\mathrm{ef}}=W_{\mathrm{obs}}\,\frac{1/n_A+1/n_B}{f_A/n_A+f_B/n_B}.
-\]
-
-\begin{table}[H]\centering
-\caption{LRT corrigido pela autocorrelação de lag 1 de cada cliente.}
-\input{tabelas/lrt_dependencia.tex}
-\end{table}
-
-No throughput, $W$ cai para $\ge\numWefThrMin$, ainda muito acima do valor crítico. No RTT a correção é pequena,
-porque a autocorrelação do RTT é baixa: os p-valores passam a \numPefRttDl{} (download) e \numPefRttUl{} (upload).
+\paragraph{Análises complementares.} A comparação com o LRT completo e uma análise heurística de
+sensibilidade à autocorrelação estão no Apêndice~\ref{ap:lrt}. Os resultados principais são os LRTs acima,
+condicionais aos parâmetros fixados e às hipóteses de cada modelo. A dependência e a não-estacionariedade
+limitam a interpretação de seus p-valores.
 
 \subsection{Robustez: grupo de servidor e período comum}\label{sec:robustez}
 
-Para separar o efeito do cliente de efeitos de confusão, repetimos os \numNTestes{} testes em \numNRecortes{} recortes: só
+Para investigar a influência do servidor, do período e do regime de desempenho, repetimos os \numNTestes{} testes em \numNRecortes{} recortes: só
 servidores próximos, só servidores 04--06 (a divisão vale para este par: os dois clientes veem esses servidores a
 $\sim$\numDistNormal{} ms), só o \textbf{período comum}, a partir de \numInicioClienteA, quando os dois clientes têm
 dados, e só o período \textbf{após a troca de regime do client08} (\numRegimeData{} às \numRegimeHora), com todos os
 servidores e só com os próximos, e só os servidores 04--06 dentro do período comum. Os recortes de servidor e
 de período comum ainda incluem o regime lento do client08; os dois recortes após a troca, não. Esses recortes foram
 escolhidos depois da análise exploratória, para testar explicações que ela sugeriu (servidor, período e regime).
-Por isso os testes desta seção são \textbf{exploratórios}: servem para checar se as conclusões dos testes
-principais se sustentam, e não como testes confirmatórios independentes. Também conferimos o
+Por isso os testes desta seção são \textbf{exploratórios}: ajudam a entender os resultados dos testes
+principais, mas não constituem testes confirmatórios independentes. Também conferimos o
 resultado com o teste não paramétrico de Mann--Whitney, que não supõe Gamma nem Normal.
 
-\paragraph{Não rejeitar não é provar igualdade.} Um p-valor alto só diz que os dados não mostram diferença; não
-mostra que as médias são iguais, porque o teste pode não ter poder para detectar uma diferença real. Por isso a
-tabela traz também o intervalo de confiança de 95\% (Welch) para a diferença de médias $\mu_A-\mu_B$: ele mostra o
-tamanho das diferenças compatíveis com os dados.
+\paragraph{Interpretação dos testes e intervalos.} Não rejeitar $H_0$ não demonstra igualdade das médias.
+O p-valor é calculado sob $H_0$ e não representa a probabilidade de ela ser verdadeira. Como apoio,
+apresentamos intervalos de confiança de 95\% de Welch para $\mu_A-\mu_B$. Sob as hipóteses do procedimento,
+95\% dos intervalos construídos em repetições da amostragem conteriam a diferença verdadeira; o intervalo
+observado não é um limite garantido para ela. Esses intervalos são individuais, sem ajuste para comparações
+múltiplas ou dependência temporal. Diferem dos intervalos de credibilidade das posteriores e dos intervalos
+preditivos para novas observações. O uso de Welch dispensa variâncias iguais, mas não a independência;
+com dados não normais, sua interpretação aqui é aproximada para amostras grandes.
 
 Recortes: \emph{próximos} = servidores 01--03 e 07; \emph{distantes} = servidores 04--06; \emph{período comum} =
 todos os servidores a partir de \numInicioClienteA; \emph{após troca} = todos os servidores a partir de
@@ -691,97 +634,102 @@ $\mu_A-\mu_B$ (client01 menos client08). Rejeitamos $H_0$ quando $p<0{,}05$.
 \end{table}
 A tabela completa, com tamanhos de amostra e medianas, está no Apêndice~\ref{ap:robustez}.
 
-\paragraph{Comparações múltiplas na robustez.} Os recortes somam mais \numMRob{} LRTs (e \numMRob{} Mann--Whitney).
-Com Bonferroni sobre eles, o nível de cada teste cai para $\alpha/\numMRob=\numAlfaRob$. Todas as rejeições usadas nas
-conclusões abaixo continuam abaixo desse nível. As rejeições de RTT a 5\% que não sobrevivem são todas diferenças
-pequenas a favor do client08: o upload depois da troca nos servidores próximos ($p=\numAposProxUlP$; \numAposProxUlB{}
-contra \numAposProxUlA{} ms) e os servidores 04--06 no período comum ($p=\numDistComumPDl$ no download e
-\numDistComumPUl{} no upload; \numDistComumBDl{} contra \numDistComumADl{} ms no download).
+\paragraph{Comparações múltiplas na robustez.} Há \numMRob{} testes por método. Aplicamos Bonferroni
+separadamente às famílias de LRT, Mann--Whitney e Welch: $p_{\mathrm{aj}}=\min(1,\numMRob\,p)$,
+equivalente a usar $\alpha/\numMRob=\numAlfaRob$. Esse controle por família não constitui controle conjunto
+de todos os métodos, nem elimina o caráter exploratório dos recortes. As tabelas acima mostram p-valores brutos;
+os ajustados estão no Apêndice~\ref{ap:robustez}. As rejeições de LRT destacadas para throughput permanecem.
+No RTT, as rejeições brutas do upload após a mudança nos servidores próximos e dos servidores 04--06
+no período comum não sobrevivem ao ajuste. No Mann--Whitney de RTT no período comum, o download passa
+a $p_{\mathrm{aj}}=\numMwComumDlBonf$ e não rejeita; o upload passa a \numMwComumUlBonf{} e ainda rejeita.
 
 \subsection{Discussão e conclusão (parte 2)}
 
 \begin{itemize}
-  \item \textbf{Throughput:} com todos os dados, a rejeição é esmagadora ($W$ entre \numWMin{} e \numWMax, contra o
-        limiar de \numCrit), e se mantém com Bonferroni, com a correção pela dependência e com Mann--Whitney. Mas os
+  \item \textbf{Throughput:} com todos os dados, a rejeição é clara ($W$ entre \numWMin{} e \numWMax, contra o
+        limiar de \numCrit), e permanece com Bonferroni. O Mann--Whitney complementar também rejeita a igualdade de distribuições sob suas hipóteses. Mas os
         recortes de servidor e de período comum ainda incluem o regime lento do client08. \textbf{Depois da troca}
         (\numNAposA{} e \numNAposB{} testes):
   \begin{itemize}
     \item A diferença de \textbf{médias de download é inconclusiva}: \numAposDlA{} contra \numAposDlB{} Mbps
           ($\numAposDlDif$ Mbps a mais no client01), com $p=\numAposDlP$ no LRT e IC 95\% de \numAposDlIC{} Mbps. O
-          teste de Welch, que não depende da Gamma, dá $p=\numAposDlPWelch$. O LRT tem p-valor maior porque a
+          teste de Welch, que não depende da Gamma, dá $p=\numAposDlPWelch$. O p-valor do LRT é maior porque a
           Gamma com $\hat k=\numAposDlK$ impõe desvio padrão $\text{média}/\sqrt{\hat k}$ de
           \numAposDlDpGammaMin--\numAposDlDpGammaMax{} Mbps, acima do observado
-          (\numAposDlDpObsMin--\numAposDlDpObsMax{} Mbps), e por isso trata as médias como mais ruidosas do que são;
-          usar $\hat k_{H_1}$ em vez de $\hat k_{H_0}$ quase não muda nada aqui ($p=\numAposDlPKHUm$). Os dois ficam
-          acima de 5\%. Os
-          dados não mostram diferença a 5\%, mas são compatíveis tanto com médias iguais quanto com uma diferença
+          (\numAposDlDpObsMin--\numAposDlDpObsMax{} Mbps), e por isso atribui às médias uma variabilidade maior que a indicada pela dispersão amostral;
+          usar $\hat k_{H_1}$ em vez de $\hat k_{H_0}$ pouco altera o resultado neste recorte ($p=\numAposDlPKHUm$). Ambos ficam
+          acima de 5\%. Assim, os
+          testes não detectam diferença nesse nível de significância, mas são compatíveis tanto com médias iguais quanto com uma diferença
           grande, no limite superior do intervalo. Só nos servidores próximos o intervalo (\numAposProxDlIC{} Mbps, $p=\numAposProxDlP$)
           é centrado perto de zero.
-    \item As \textbf{distribuições de download diferem}: Mann--Whitney $p=$ \numAposDlMw, com medianas de
-          \numAposDlMedA{} contra \numAposDlMedB{} Mbps. O LRT da Gamma com $k$ comum compara só as médias ($k/\beta$);
-          o Mann--Whitney compara as distribuições inteiras. Por isso os dois podem discordar.
+    \item O \textbf{Mann--Whitney detecta diferença nos postos}: $p=$ \numAposDlMw, resultado que também
+          permanece após Bonferroni nessa família. As medianas observadas são \numAposDlMedA{} e \numAposDlMedB{}
+          Mbps. A estatística usa as posições relativas das observações; a rejeição não pode ser atribuída
+          automaticamente às medianas nem é uma verificação de todas as diferenças possíveis de forma.
+          O LRT Gamma com $k$ comum testa a taxa, equivalente à média $k/\beta$ dentro desse modelo;
+          os dois procedimentos respondem a hipóteses diferentes.
     \item O \textbf{upload continua diferente}: \numAposUlA{} contra \numAposUlB{} Mbps, $p=$ \numAposUlP.
   \end{itemize}
-        Conclusão: a grande diferença de download vem sobretudo do \textbf{plano antigo} do client08 (até
-        \numRegimeData). Depois da troca, ela cai para $\sim$\numAposDlDif{} Mbps e deixa de ser significativa, mas os
-        dados não bastam para afirmar que as médias são iguais. A diferença de upload é do acesso e persiste.
+        Conclusão: a grande diferença agregada de download está associada principalmente ao \textbf{regime anterior}
+        do client08 (até \numRegimeData). Após a mudança, a diferença observada cai para $\sim$\numAposDlDif{} Mbps
+        e não é significativa nos testes apresentados; os dados não demonstram igualdade das médias.
+        A diferença de upload permanece no recorte posterior, sem identificar sua causa específica.
   \item \textbf{RTT:} com todos os dados, $H_0$ é rejeitada a 5\% ($p=\numPRttDl$ no download e \numPRttUl{} no
-        upload), e continua rejeitada com Bonferroni (\numBonfRttDl{} e \numBonfRttUl) e com a correção pela
-        dependência. Mas a análise de robustez mostra que essa diferença \textbf{não é do cliente}:
+        upload), inclusive com Bonferroni nas quatro comparações principais (\numBonfRttDl{} e \numBonfRttUl).
+        Esses resultados são condicionais às hipóteses dos modelos. Os recortes mostram que a diferença é
+        \textbf{sensível ao período de coleta}:
   \begin{itemize}
     \item No \textbf{período comum}, as médias de RTT não mostram diferença ($p=\numPComumDl$ no download e
-          \numPComumUl{} no upload). Aqui o intervalo é estreito: IC 95\% de \numComumDlIC{} ms no download e
-          \numComumUlIC{} ms no upload. Qualquer diferença real de média é de poucos ms, o que permite falar em
-          equivalência prática. O Mann--Whitney ainda detecta diferença nas distribuições ($p=\numMwComumDl$ e
-          \numMwComumUl), mas no sentido oposto e minúscula: a mediana do client08 é até 1 ms \emph{menor}
-          (\numMedComumDlB{} contra \numMedComumDlA{} ms no download; \numMedComumUlB{} contra \numMedComumUlA{} ms no
-          upload). Com centenas de testes, até 1 ms vira ``significativo''; na prática, a latência dos dois é a mesma.
-    \item A diferença vem dos \numAltoB{} testes do client08 com RTT de $\sim$220 ms, todos entre 01 e 07/08. O client01
+          \numPComumUl{} no upload). Os intervalos de confiança de 95\% são \numComumDlIC{} ms no download e
+          \numComumUlIC{} ms no upload. Sob as hipóteses de Welch, esses intervalos são compatíveis com
+          diferenças de até aproximadamente 10 ms; não demonstram equivalência prática. As medianas observadas
+          do client08 são menores (\numMedComumDlB{} contra \numMedComumDlA{} ms no download;
+          \numMedComumUlB{} contra \numMedComumUlA{} ms no upload). Esses valores descrevem a amostra e
+          não explicam, isoladamente, a rejeição do Mann--Whitney. Com Bonferroni nessa família, apenas
+          o Mann--Whitney de upload permanece significativo neste recorte.
+    \item Um fator importante são os \numAltoB{} testes do client08 com RTT de $\sim$220 ms, todos entre 01 e 07/08. O client01
           só mediu no último dia dessa semana, e \numAltoASemanaUm{} dos seus \numTestesASemanaUm{} testes nesse dia
           também ficaram em $\sim$220 ms: o evento atingiu os dois clientes. Nos servidores 04--06, \numAltoDistB{} dos \numDistSemanaB{} testes do
           client08 nessa semana estão nesse modo; depois, nenhum. Nessa semana o mesmo aconteceu com os outros
           clientes (Seção 3.1).
     \item Nos servidores próximos, a média do RTT de download também não mostra diferença ($p=\numPProxDl$; IC 95\%
-          de \numProxDlIC{} ms); de novo, o Mann--Whitney só detecta uma diferença de mediana menor que 1 ms. O RTT de upload difere
-          ($p<0{,}001$), mas em menos de 1 ms (\numProxUlA{} contra \numProxUlB{} ms): estatisticamente significativo
-          e irrelevante na prática, típico de amostras grandes com variância pequena.
+          de \numProxDlIC{} ms). O Mann--Whitney rejeita nesse recorte, mas isso não permite atribuir a
+          rejeição apenas à diferença entre medianas. O RTT de upload apresenta diferença média observada
+          menor que 1 ms (\numProxUlA{} contra \numProxUlB{} ms), significativa também com Bonferroni
+          nos LRTs exploratórios. É um efeito de pequena magnitude, cuja importância depende da aplicação.
   \end{itemize}
-        Conclusão: o LRT de RTT detectou um \textbf{evento temporal} (a primeira semana de agosto, que pesa quase só
-        no client08 porque o client01 só começou a medir no último dia dela), e não uma diferença de latência entre os clientes. A explicação
-        ``mistura de servidores'' não se sustenta: nos servidores 04--06, o client08 tem RTT médio $\sim$\numDistDifDl{}
-        ms \emph{maior} enquanto o período não é controlado ($p<0{,}001$). No período comum, essa diferença some e
-        sobra uma de $\sim$\numDistComumDifDl{} ms no sentido oposto (\numDistComumBDl{} contra \numDistComumADl{} ms,
-        $p=\numDistComumPDl$), que não sobrevive ao Bonferroni e não tem relevância prática.
+        Conclusão: o evento da primeira semana é uma explicação compatível com a diferença agregada de RTT:
+        ele tem maior peso na amostra do client08, enquanto o client01 começou a medir no último dia dessa semana.
+        Os recortes não isolam causalmente um efeito do cliente. A composição de servidores, sozinha,
+        não explica toda a diferença: nos servidores 04--06, o client08 tem RTT médio $\sim$\numDistDifDl{}
+        ms \emph{maior} enquanto o período não é controlado ($p<0{,}001$). No período comum, a diferença se reduz e
+        muda de sentido, com cerca de $\sim$\numDistComumDifDl{} ms no sentido oposto (\numDistComumBDl{} contra \numDistComumADl{} ms,
+        $p=\numDistComumPDl$), que não sobrevive ao Bonferroni na família de LRTs exploratórios.
   \item \textbf{Limitações:}
   \begin{itemize}
     \item O LRT supõe o modelo correto. Com dados multimodais e sobredispersos, a aproximação $\chi^2_1$ de Wilks
           pode ser imprecisa, e os p-valores devem ser lidos de forma qualitativa. Com todos os dados, o Mann--Whitney,
-          que não depende do modelo, concorda com o LRT nos \numNTestes{} testes.
-    \item A correção pela dependência usa uma aproximação AR(1), e a autocorrelação do client08 vem em boa parte da
-          mudança de regime, que não é um processo AR(1).
+          que não exige Gamma ou Normal, concorda com o LRT nos \numNTestes{} testes.
+    \item LRT, Welch e Mann--Whitney pressupõem independência. A análise AR(1) do apêndice é apenas
+          heurística: a mudança de regime do client08 não foi modelada como um processo estacionário,
+          e os p-valores transformados não devem ser tratados como validação dessa hipótese.
     \item Tratar $k$ e $\sigma^2$ como conhecidos (iguais ao MLE) ignora a incerteza desses parâmetros.
     \item A Normal com variância comum ignora que os dois grupos têm dispersões diferentes ($\hat\sigma^2$ de
           \numSigRttA{} contra \numSigRttB{} no RTT de download).
-    \item Comparar clientes medidos em períodos ou regimes diferentes mistura o efeito do cliente com o do tempo. A
-          comparação justa usa o mesmo período e o mesmo regime, como na Seção~\ref{sec:robustez}: foi isso que
-          mudou as conclusões do RTT (evento da primeira semana) e do download (plano antigo do client08).
+    \item Ao comparar clientes observados em períodos ou regimes diferentes, os efeitos do cliente e do tempo ficam sobrepostos. Por isso, é importante
+          comparar o mesmo período e o mesmo regime, como na Seção~\ref{sec:robustez}: foi isso que
+          mudou as conclusões do RTT (evento da primeira semana) e do download (regime anterior do client08).
   \end{itemize}
 \end{itemize}
 
 \section{Uso de ferramentas de IA e link para o código}
 
-Usamos o \textbf{Claude Code} (Anthropic) como ferramenta de apoio, principalmente para a parte operacional:
-escrever o script \texttt{analise.py} em Python (pandas, numpy, scipy, matplotlib), gerar tabelas e figuras e redigir
-versões do texto.
-
-A condução do trabalho foi nossa. Nós definimos o escopo a partir do enunciado, analisamos os resultados de cada
-etapa, submetemos o relatório a sucessivas revisões críticas e decidimos o que precisava ser corrigido ou
-aprofundado. Foi assim que surgiram, por exemplo, o tratamento dos valores $-1$, o controle do período e do regime
-do client08 na Parte 2, a comparação de modelos por AIC e a leitura dos testes com intervalos de confiança, em vez
-de só p-valores. As interpretações e as conclusões do trabalho foram discutidas, revisadas e são assumidas por nós.
-
-Os resultados numéricos vêm da execução do script, e as derivações das estatísticas de teste foram verificadas
-numericamente no código.
+Usamos o \textbf{Claude Code} (Anthropic) e o \textbf{Codex} (OpenAI) como ferramentas de apoio à
+programação e à revisão. Eles auxiliaram na escrita do script \texttt{analise.py} e na geração de tabelas
+e figuras. A definição do escopo do trabalho, o planejamento das implementações, a construção da arquitetura
+do código, a avaliação dos resultados e as revisões foram realizados integralmente pelos autores, assim
+como as interpretações e conclusões apresentadas. Os resultados numéricos vêm da execução do script,
+que também verifica as identidades usadas nas estatísticas dos LRTs.
 
 \noindent\textbf{Código:} \url{https://github.com/paulovitor23/statistics-analysis}
 
@@ -817,24 +765,100 @@ numericamente no código.
 
 \section{Parâmetros MLE e comparação de modelos}\label{ap:mle}
 \bloco{Parâmetros MLE:}{tabelas/mle_parametros.tex}
-\bloco{Comparação de modelos (log-verossimilhança e AIC):}{tabelas/comparacao_modelos.tex}
+\subsection*{Comparação complementar de modelos} Para medir o quanto os modelos escolhidos se afastam dos dados,
+comparamos o AIC ($2\cdot\text{parâmetros}-2\ell$; menor é melhor) com alternativas sugeridas pelos gráficos: a
+log-normal, uma mistura de 2 log-normais (ajustada por EM com 12 inicializações e semente 42) e, para a perda, a Beta-Binomial, em que $p$ varia entre
+testes. A tabela mostra o $\Delta$AIC em relação ao melhor modelo de cada linha (tabela completa, com $\ell$, no
+Apêndice~\ref{ap:mle}).
+
+\begin{table}[H]\centering
+\caption{$\Delta$AIC entre os modelos candidatos (0 = menor AIC).}
+\input{tabelas/corpo_comparacao_modelos.tex}
+\end{table}
+
+\begin{itemize}
+  \item Em todas as variáveis contínuas, a \textbf{mistura de 2 log-normais} apresenta o menor AIC, em concordância com a heterogeneidade vista nos gráficos. Os modelos usados (Gamma no throughput, Normal no RTT)
+        ficam entre \numDAicEscolhidoMin{} e \numDAicEscolhidoMax{} pontos de AIC acima dela.
+  \item No RTT, a Normal apresenta o \textbf{maior AIC} entre os quatro modelos nos dois clientes: a log-normal e a Gamma, que respeitam
+        RTT positivo e a assimetria, são melhores.
+  \item A Gamma foi escolhida pela assimetria à direita, que vale para o client08 (coeficiente de assimetria de
+        \numSkewDlB{} no download e \numSkewUlB{} no upload). O throughput do client01 é assimétrico \textbf{à
+        esquerda} ($\numSkewDlA$ e $\numSkewUlA$), porque a maior parte dos testes fica perto do teto de $\sim$900 Mbps
+        e a cauda vai para valores baixos. Por isso, no client01, a Normal também tem AIC menor que a Gamma
+        ($\Delta$AIC \numAicNormalDlA{} contra \numAicGammaDlA{} no download e \numAicNormalUlA{} contra
+        \numAicGammaUlA{} no upload). A Gamma é mantida para a inferência conjugada e o LRT, apesar do ajuste inadequado.
+  \item Na perda, a \textbf{Beta-Binomial} vence a Binomial por \numDAicBinomMin--\numDAicBinomMax{} pontos,
+        em concordância com a sobredispersão observada.
+\end{itemize}
+O EM é calculado em escala logarítmica. Selecionamos a maior log-verossimilhança entre as execuções
+convergentes, com piso de $10^{-3}$ para o desvio padrão de cada componente em $\log(y)$, evitando colapso
+numérico. Várias inicializações reduzem a sensibilidade a ótimos locais, sem garantir o máximo global.
+A comparação é complementar e descritiva: depende dos candidatos, da hipótese IID e desse ajuste numérico.
+Mesmo quando a média amostral é reproduzida pelo modelo, isso não garante uma variância preditiva ou um
+p-valor bem calibrado.
+
+\bloco{Comparação completa (log-verossimilhança e AIC):}{tabelas/comparacao_modelos.tex}
 
 \begin{landscape}
-\section{Resultados Bayesianos completos}\label{ap:bayes}
-\textit{Todas as posteriores e preditivas (divisões cronológica e aleatória):}\par
-\input{tabelas/bayes_resultados.tex}
+\section{Resultados bayesianos completos}\label{ap:bayes}
+\textit{Posteriores nas divisões cronológica e aleatória; intervalos de credibilidade de 95\%:}\par
+\input{tabelas/bayes_posteriores.tex}
 \end{landscape}
+\bloco{Preditivas e comparação com o teste (variâncias nas unidades ao quadrado):}{tabelas/bayes_preditivas.tex}
 
 \bloco{Sensibilidade à prior:}{tabelas/bayes_sensibilidade_prior.tex}
 \bloco{Verificação por Monte Carlo da preditiva (divisão cronológica, $4\times10^5$ simulações):}{tabelas/bayes_verificacao_mc.tex}
 
-\begin{landscape}
-\section{Resultados LRT}
-\input{tabelas/lrt_resultados.tex}
-\end{landscape}
+\section{Resultados LRT e análises complementares}\label{ap:lrt}
+\bloco{Tamanhos de amostra, parâmetros fixados e log-verossimilhanças dos testes principais:}{tabelas/lrt_likelihoods.tex}
+\subsection*{LRT plug-in e LRT completo} O enunciado trata $k$ e $\sigma^2$ como \textbf{conhecidos}, e as
+fórmulas dos itens 6.1.3 e 6.2.3 usam um único valor estimado nos dois lados da razão: são LRTs \emph{plug-in}
+(condicionais a esse valor). No LRT completo, o parâmetro de incômodo é estimado de novo sob cada hipótese:
+\begin{itemize}
+  \item \textbf{Gamma:} $\hat k_{H_0}$ (amostra conjunta) no numerador e $\hat k_{H_1}$ (perfil com $\beta_A\neq\beta_B$)
+        no denominador, e $W=-2[\ell_0(\hat k_{H_0})-\ell_1(\hat k_{H_1})]$.
+  \item \textbf{Normal:} $\hat\sigma_0^2=\frac1n\sum(y_i-\Yb)^2$ sob $H_0$ e $\hat\sigma_1^2$ (variância dentro dos
+        grupos) sob $H_1$. Daí $W=n\log(\hat\sigma_0^2/\hat\sigma_1^2)$. Como
+        $\hat\sigma_0^2=\hat\sigma_1^2+\frac{n_An_B}{n^2}(\Yb_A-\Yb_B)^2$, vale $W_{\text{completo}}=n\log(1+W_{\text{plug-in}}/n)$,
+        identidade conferida no código: para $W\ll n$ os dois quase coincidem.
+\end{itemize}
+
+\begin{table}[H]\centering
+\caption{LRT plug-in (fórmulas do enunciado) vs LRT completo (parâmetro de incômodo estimado sob cada hipótese).}
+\input{tabelas/lrt_completo.tex}
+\end{table}
+
+No throughput, o $W$ completo (\numWCompletoDl{} no download e \numWCompletoUl{} no upload) fica entre o plug-in com
+$\hat k_{H_0}$ (\numWDl{} e \numWUl) e o plug-in com $\hat k_{H_1}$, confirmando que a fórmula do enunciado com
+$\hat k_{H_0}$ é conservadora. No RTT, com $n=\numNTotal$, a diferença é desprezível (\numWCompletoRttDl{} contra
+\numWRttDl{} no download). As quatro decisões coincidem nas duas versões. Mantemos as fórmulas do enunciado como
+resposta principal porque é o que os itens 6.1 e 6.2 pedem.
+
+\subsection*{Sensibilidade exploratória à dependência}
+Sob um processo AR(1) estacionário, a variância assintótica da média é inflada por
+$f=(1+\rho_1)/(1-\rho_1)$. Para a estatística Normal, a expressão quadrática em diferenças de médias
+motiva o cálculo heurístico
+\[
+W_{\mathrm{ef}}=W_{\mathrm{obs}}\frac{1/n_A+1/n_B}{f_A/n_A+f_B/n_B}.
+\]
+Na Gamma, essa motivação usa apenas uma aproximação local sob $H_0$. O código não aplica redução de
+variância quando a autocorrelação estimada é negativa. Como o client08 apresenta mudança de regime,
+não assumimos que essa transformação produza um LRT calibrado ou elimine a dependência.
+
+\begin{table}[H]\centering
+\caption{Sensibilidade heurística à autocorrelação. P-valores calculados com a referência $\chi^2_1$,
+sem garantia de calibração; a última coluna aplica Bonferroni às quatro comparações dessa análise.}
+\input{tabelas/lrt_dependencia.tex}
+\end{table}
+Os valores de referência no RTT são \numPefRttDl{} e \numPefRttUl. Depois de Bonferroni,
+passam a \numBonfPefRttDl{} e \numBonfPefRttUl: o teste de download deixa de rejeitar a 5\%, enquanto o upload
+continua abaixo desse nível. Esses cálculos são exploratórios e não validam as hipóteses dos testes principais.
+
+
 
 \section{Robustez e dependência}\label{ap:robustez}
-\bloco{LRT por recorte (tabela completa):}{tabelas/lrt_por_grupo_servidor.tex}
+\bloco{Recortes: tamanhos de amostra, medianas e p-valores brutos de Welch:}{tabelas/robustez_detalhes.tex}
+\bloco{P-valores com Bonferroni aplicado separadamente aos 24 testes de cada método:}{tabelas/robustez_bonferroni.tex}
 \bloco{Autocorrelação de lag 1 e tamanho de amostra efetivo (AR(1)):}{tabelas/autocorrelacao.tex}
 \bloco{RTT de download mediano (ms) por par cliente--servidor:}{tabelas/rtt_mediano_cliente_servidor.tex}
 \bloco{client01 e client08: testes com RTT de download acima de 200 ms, por período e grupo de servidor:}{tabelas/rtt_acima_200ms.tex}

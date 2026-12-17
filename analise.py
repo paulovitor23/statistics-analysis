@@ -86,19 +86,39 @@ def salvar_tabela(d: pd.DataFrame, nome: str, fmt="{:.4g}", so_tex=False):
     if not so_tex:
         lines = ["| " + " | ".join(map(str, d.columns)) + " |", "|" + "---|" * len(d.columns)]
         lines += ["| " + " | ".join(r) + " |" for r in cells]
-        (TAB / f"{nome}.md").write_text("\n".join(lines) + "\n")
+        (TAB / f"{nome}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     # adjustbox só reduz tabelas largas; as estreitas ficam no tamanho normal
     # 1% de folga na largura evita aviso de "overfull" por arredondamento
     tex = [r"\noindent", r"\begin{adjustbox}{max width=0.99\linewidth}", r"\begin{tabular}{" + "l" * len(d.columns) + "}", r"\toprule",
            " & ".join(_tex(str(c)) for c in d.columns) + r" \\", r"\midrule"]
     tex += [" & ".join(_tex(c) for c in r) + r" \\" for r in cells]
     tex += [r"\bottomrule", r"\end{tabular}", r"\end{adjustbox}"]
-    (TAB / f"{nome}.tex").write_text("\n".join(tex) + "\n")
+    (TAB / f"{nome}.tex").write_text("\n".join(tex) + "\n", encoding="utf-8")
 
 
-def salvar_fig(fig, nome: str, dpi=120):
+def salvar_fig(fig, nome: str, dpi=180):
     fig.tight_layout()
     fig.savefig(FIG / f"{nome}.png", dpi=dpi)
+    plt.close(fig)
+
+
+def salvar_paineis(fig, nome: str):
+    """Exporta grupos de até duas variáveis, mantendo fontes legíveis no relatório."""
+    fig.tight_layout()
+    fig.canvas.draw()
+    grupos = (("throughput", (0, 1)), ("rtt", (2, 3)), ("perda", (4,)))
+    for sufixo, indices in grupos:
+        selecionados = [fig.axes[linha * 5 + j] for linha in range(2) for j in indices]
+        for ax in fig.axes:
+            ax.set_visible(ax in selecionados)
+        caixas = [fig.axes[linha * 5 + j].get_tightbbox(fig.canvas.get_renderer())
+                  for linha in range(2) for j in indices]
+        bbox = matplotlib.transforms.Bbox.union(caixas).transformed(fig.dpi_scale_trans.inverted())
+        fig.savefig(FIG / f"{nome}_{sufixo}.png", dpi=180, bbox_inches=bbox.expanded(1.03, 1.04))
+    # Visão completa mantida para inspeção fora do PDF.
+    for ax in fig.axes:
+        ax.set_visible(True)
+    fig.savefig(FIG / f"{nome}.png", dpi=180)
     plt.close(fig)
 
 
@@ -242,7 +262,7 @@ num("AltoASemanaUm", int((a_sem1.rtt_dl_ms > 200).sum()), "d")
 assert (a_sem1.rtt_dl_ms > 200).mean() > 0.5  # texto: a maioria dos testes do client01 na 1ª semana pegou o evento
 
 # --- figuras da EDA
-fig, axs = plt.subplots(2, 5, figsize=(22, 8))
+fig, axs = plt.subplots(2, 5, figsize=(18, 5))
 for j, (col, (label, _)) in enumerate(VARS.items()):
     for c, color in ((A, "tab:blue"), (B, "tab:orange")):
         axs[0, j].hist(sel.loc[sel.client == c, col], bins=40, alpha=0.6, color=color, label=c, density=True)
@@ -250,8 +270,7 @@ for j, (col, (label, _)) in enumerate(VARS.items()):
     axs[0, j].legend()
     axs[1, j].boxplot([sel.loc[sel.client == c, col] for c in (A, B)], tick_labels=[A, B])
     axs[1, j].set(title=label, ylabel=label)
-fig.suptitle(f"Histogramas e boxplots — {A} vs {B}")
-salvar_fig(fig, "eda_hist_box")
+salvar_paineis(fig, "eda_hist_box")
 
 fig, axs = plt.subplots(1, 2, figsize=(14, 5.5), sharey=True)
 for ax, c in zip(axs, (A, B)):
@@ -321,7 +340,7 @@ def dist(model: str, th: dict):
 rows, theta = [], {}
 for c in (A, B):
     s = sel[sel.client == c]
-    fig, axs = plt.subplots(2, 5, figsize=(24, 9))
+    fig, axs = plt.subplots(2, 5, figsize=(18, 5))
     for j, (col, (label, model)) in enumerate(VARS.items()):
         x = s[col].to_numpy()
         th = theta[c, col] = mle(x, model)
@@ -330,7 +349,8 @@ for c in (A, B):
         rows.append({"cliente": c, "variável": label, "modelo": model, **th,
                      "loglik": (d.logpmf(dados) if model == "binom" else d.logpdf(dados)).sum()})
         ax = axs[0, j]
-        ax.hist(dados, bins=40, density=True, alpha=0.6, label="dados" + (" (contagem = 1000·fração)" if model == "binom" else ""))
+        bins = np.arange(-0.5, dados.max() + 1.5) if model == "binom" else 40
+        ax.hist(dados, bins=bins, density=True, alpha=0.6, label="dados")
         if model == "binom":
             ks = np.arange(0, dados.max() + 1)
             ax.plot(ks, d.pmf(ks), "r-", label=f"Binomial(1000; p̂={br(th['p'])})")
@@ -347,7 +367,7 @@ for c in (A, B):
         lim = [min(qq_t.min(), qq_x.min()), max(qq_t.max(), qq_x.max())]
         ax.plot(lim, lim, "r--")
         ax.set(xlabel="quantis teóricos", ylabel="quantis amostrais", title=f"QQ plot — {label}")
-    salvar_fig(fig, f"mle_ajuste_{c}", dpi=110)
+    salvar_paineis(fig, f"mle_ajuste_{c}")
 salvar_tabela(pd.DataFrame(rows).set_index("cliente"), "mle_parametros", fmt="{:.6g}")
 
 
@@ -375,24 +395,40 @@ num("CaudaPerda", contagens(sel.loss.to_numpy()).max(), ".0f")
 
 
 # --- comparação quantitativa com alternativas (AIC = 2·parâmetros − 2·log-verossimilhança; menor é melhor)
-def mistura_lognormal(x: np.ndarray, iters: int = 500) -> float:
-    """Log-verossimilhança (escala original) de uma mistura de 2 log-normais, ajustada por EM em log(x)."""
+def mistura_lognormal(x: np.ndarray, iters: int = 2000, n_init: int = 12) -> float:
+    """Melhor log-verossimilhança convergente de EM com inicializações reproduzíveis."""
+    if n_init < 1 or iters < 1 or np.any(x <= 0) or not np.isfinite(x).all():
+        raise ValueError("EM requer dados positivos finitos e limites de execução positivos")
     z = np.log(x)
-    w, mu = np.array([0.5, 0.5]), np.array([np.quantile(z, 0.25), np.quantile(z, 0.75)])
-    sd = np.full(2, z.std() / 2)
-    ll_ant = -np.inf
-    for _ in range(iters):
-        dens = w * stats.norm.pdf(z[:, None], mu, sd)
-        ll = np.log(dens.sum(1)).sum()
-        assert ll >= ll_ant - 1e-6, "EM não pode diminuir a verossimilhança"
-        if ll - ll_ant < 1e-8:
-            break
-        ll_ant = ll
-        r = dens / dens.sum(1, keepdims=True)  # passo E
-        w = r.mean(0)  # passo M
-        mu = (r * z[:, None]).sum(0) / r.sum(0)
-        sd = np.maximum(np.sqrt((r * (z[:, None] - mu) ** 2).sum(0) / r.sum(0)), 1e-3)
-    return ll - z.sum()  # jacobiano de y = exp(z)
+    rng = np.random.default_rng(42)
+    melhor = -np.inf
+    for inicio in range(n_init):
+        w = np.array([0.5, 0.5])
+        mu = np.quantile(z, [0.25, 0.75]) if inicio == 0 else rng.choice(z, 2, replace=False)
+        sd = np.full(2, max(z.std() / 2, 1e-3))
+        ll_ant = -np.inf
+        for _ in range(iters):
+            log_dens = np.log(w) + stats.norm.logpdf(z[:, None], mu, sd)
+            log_total = special.logsumexp(log_dens, axis=1)
+            ll = log_total.sum()
+            if not np.isfinite(ll):
+                break
+            assert ll >= ll_ant - 1e-6, "EM não pode diminuir a verossimilhança"
+            if ll - ll_ant < 1e-8:
+                melhor = max(melhor, ll)
+                break
+            ll_ant = ll
+            r = np.exp(log_dens - log_total[:, None])
+            massa = r.sum(0)
+            if np.any(massa <= np.finfo(float).eps):
+                break
+            w = massa / len(z)
+            mu = (r * z[:, None]).sum(0) / massa
+            # Piso explícito evita colapso da variância de um componente.
+            sd = np.maximum(np.sqrt((r * (z[:, None] - mu) ** 2).sum(0) / massa), 1e-3)
+    if not np.isfinite(melhor):
+        raise RuntimeError("Nenhuma inicialização do EM convergiu")
+    return melhor - z.sum()  # jacobiano para a escala original
 
 
 def betabinom_ll(cnt: np.ndarray, nt: int = N_T) -> float:
@@ -401,6 +437,8 @@ def betabinom_ll(cnt: np.ndarray, nt: int = N_T) -> float:
     rho = max((v / (m * (1 - m)) - 1 / nt) / (1 - 1 / nt), 1e-3)  # correlação intra-teste (método dos momentos)
     x0 = np.log([m * (1 / rho - 1), (1 - m) * (1 / rho - 1)])
     res = optimize.minimize(lambda t: -stats.betabinom.logpmf(cnt, nt, *np.exp(t)).sum(), x0, method="Nelder-Mead")
+    if not res.success or not np.isfinite(res.fun):
+        raise RuntimeError(f"Ajuste Beta-Binomial falhou: {res.message}")
     return -res.fun
 
 
@@ -559,6 +597,12 @@ crono["posterior"] = [fmt_post[VARS[col][1]](r) for r, col in zip(crono.itertupl
 crono["IC 95% de θ"] = [f"[{lo:.4g}; {hi:.4g}]" for lo, hi in zip(crono.IC95_inf, crono.IC95_sup)]
 salvar_tabela(crono.set_index("cliente")[["variável", "posterior", "IC 95% de θ", "E_pred", "Var_pred", "média_teste", "var_teste"]],
               "corpo_bayes", so_tex=True)
+completo = bt.reset_index()
+completo["posterior"] = [fmt_post[VARS[col][1]](r) for r, col in zip(completo.itertuples(), list(VARS) * 4)]
+completo["IC 95% de θ"] = [f"[{lo:.4g}; {hi:.4g}]" for lo, hi in zip(completo.IC95_inf, completo.IC95_sup)]
+salvar_tabela(completo.set_index("cliente")[["divisão", "variável", "n_treino", "n_teste", "posterior", "θ_MLE", "E[θ|dados]", "IC 95% de θ"]],
+              "bayes_posteriores", so_tex=True)
+salvar_tabela(bt[["divisão", "variável", "E_pred", "Var_pred", "média_teste", "var_teste"]], "bayes_preditivas", so_tex=True)
 
 
 def linha(c, col, aleatorio=False):
@@ -572,6 +616,8 @@ for c, nome in ((A, "A"), (B, "B")):
     if c == B:  # o treino do client08 é todo do regime lento
         num("FimTreinoB", tr.timestamp.max().strftime("%d/%m"))
         num("TreinoRapidosB", int((tr.dl_mbps > 400).sum()), "d")
+        num("TesteRegimeRapidoB", int((te.timestamp >= primeiro_rapido).sum()), "d")
+        num("TesteRegimeLentoB", int((te.timestamp < primeiro_rapido).sum()), "d")
 num("PrecDados", linha(A, "rtt_dl_ms").n_treino / theta[A, "rtt_dl_ms"]["sigma2"], ".2f")
 r, s2 = linha(A, "rtt_dl_ms"), theta[A, "rtt_dl_ms"]["sigma2"]
 assert np.isclose(r.Var_pred, s2 + r.tau2_n)
@@ -603,13 +649,14 @@ r = linha(A, "dl_mbps"); num("PostBetaA", r["E[θ|dados]"], ".7f"); num("MleBeta
 r = linha(A, "loss"); num("PostPerdaA", r["E[θ|dados]"], ".6f"); num("MlePerdaA", r.θ_MLE, ".6f")
 
 # --- gráfico: preditiva posterior (cronológica) vs histograma do teste; reaproveita POST
-fig, axs = plt.subplots(2, 5, figsize=(24, 8))
+fig, axs = plt.subplots(2, 5, figsize=(18, 5))
 for i, c in enumerate((A, B)):
     _, te = split(sel[sel.client == c])
     for j, (col, (label, model)) in enumerate(VARS.items()):
         ax, post = axs[i, j], POST[c, col, False]
         x = contagens(te[col].to_numpy()) if model == "binom" else te[col].to_numpy()
-        ax.hist(x, bins=40, density=True, alpha=0.6, label="teste")
+        bins = np.arange(-0.5, x.max() + 1.5) if model == "binom" else 40
+        ax.hist(x, bins=bins, density=True, alpha=0.6, label="teste")
         g = np.arange(0, x.max() + 1) if model == "binom" else np.linspace(x.min(), x.max(), 400)
         ax.plot(g, preditiva_pdf(model, theta[c, col], post, g), "r-",
                 label="Beta-Binomial pred." if model == "binom" else "preditiva posterior")
@@ -617,7 +664,7 @@ for i, c in enumerate((A, B)):
                ylabel="densidade / probabilidade" if model == "binom" else "densidade")
         ax.set_title(f"{c} — {label}", fontsize=9)
         ax.legend(fontsize=8)
-salvar_fig(fig, "bayes_preditiva_vs_teste", dpi=110)
+salvar_paineis(fig, "bayes_preditiva_vs_teste")
 
 # --- sensibilidade à prior: n=5 vs treino inteiro, prior fraca vs forte (σ²/k reestimados com as mesmas n obs.)
 srows = []
@@ -700,13 +747,17 @@ def nll_perfil(k: float, grupos) -> float:
 
 def k_comum_h1(ya: np.ndarray, yb: np.ndarray) -> float:
     """MLE de k comum sob H1 (β separados): maximiza o perfil ℓ(k)."""
-    return optimize.minimize_scalar(lambda k: nll_perfil(k, (ya, yb)), bounds=(1e-3, 1e3), method="bounded").x
+    res = optimize.minimize_scalar(lambda k: nll_perfil(k, (ya, yb)), bounds=(1e-3, 1e3), method="bounded")
+    if not res.success or not np.isfinite(res.fun):
+        raise RuntimeError(f"Perfil Gamma não convergiu: {res.message}")
+    return res.x
 
 
 def w_efetivo(w: float, na: int, nb: int, rho_a: float, rho_b: float) -> float:
-    """Corrige W pela autocorrelação: sob AR(1), Var(ȳ) é inflada por f = (1+ρ)/(1−ρ).
+    """Sensibilidade heurística de W, sem garantia de calibração dos p-valores.
 
-    W ∝ (ȳA−ȳB)² / (1/nA + 1/nB); com dependência o denominador vira fA/nA + fB/nB.
+    Sob AR(1), Var(ȳ) é inflada por f=(1+ρ)/(1−ρ). Para Gamma a expressão
+    quadrática em diferenças de médias é apenas uma aproximação local sob H0.
     """
     f = lambda r: (1 + r) / (1 - r) if r > 0 else 1.0
     return w * (1 / na + 1 / nb) / (f(rho_a) / na + f(rho_b) / nb)
@@ -744,6 +795,7 @@ for col, label, model in TESTES:
                   "p_ef": stats.chi2.sf(wef, 1), "decisão": decide(wef)})
 lt = pd.DataFrame(lrows).set_index("variável")
 salvar_tabela(lt, "lrt_resultados", fmt="{:.6g}")
+salvar_tabela(lt[["n_A", "n_B", "média_conjunta", "k̂ ou σ̂²", "ℓ0", "ℓ1", "log Λ"]], "lrt_likelihoods", so_tex=True)
 salvar_tabela(lt.drop(columns=["n_A", "n_B", "média_conjunta", "p Mann-Whitney", "k_H1", "W_kH1", "W_completo",
                               "p_completo", "decisão_completo"]), "corpo_lrt", so_tex=True)
 salvar_tabela(lt[["W_obs", "p-valor", "W_completo", "p_completo", "decisão_completo"]], "lrt_completo", fmt="{:.4g}", so_tex=True)
@@ -751,6 +803,7 @@ assert (lt["decisão"] == lt["decisão_completo"]).all()  # texto: plug-in e com
 g_ = lt["W_kH1"].notna()  # texto: no throughput, W completo fica entre o plug-in com k̂_H0 e o plug-in com k̂_H1
 assert ((lt.loc[g_, "W_obs"] < lt.loc[g_, "W_completo"]) & (lt.loc[g_, "W_completo"] < lt.loc[g_, "W_kH1"])).all()
 dt = pd.DataFrame(drows).set_index("variável")
+dt["p_ef Bonferroni"] = np.minimum(1.0, M * dt["p_ef"])
 salvar_tabela(dt, "lrt_dependencia", fmt="{:.4g}")
 assert (lt["p Mann-Whitney"] < ALPHA).all() == (lt["p-valor"] < ALPHA).all()  # texto: os dois testes concordam
 L = {col: lt.loc[label] for col, label, _ in TESTES}
@@ -761,6 +814,8 @@ num("PRttDl", L["rtt_dl_ms"]["p-valor"], ".2g"); num("PRttUl", L["rtt_ul_ms"]["p
 num("BonfRttDl", L["rtt_dl_ms"]["p Bonferroni"], ".2g"); num("BonfRttUl", L["rtt_ul_ms"]["p Bonferroni"], ".2g")
 num("SigRttA", theta[A, "rtt_dl_ms"]["sigma2"], ".0f"); num("SigRttB", theta[B, "rtt_dl_ms"]["sigma2"], ".0f")
 num("PefRttDl", dt.loc[VARS["rtt_dl_ms"][0], "p_ef"], ".2g"); num("PefRttUl", dt.loc[VARS["rtt_ul_ms"][0], "p_ef"], ".2g")
+num("BonfPefRttDl", dt.loc[VARS["rtt_dl_ms"][0], "p_ef Bonferroni"], ".3f")
+num("BonfPefRttUl", dt.loc[VARS["rtt_ul_ms"][0], "p_ef Bonferroni"], ".3f")
 kk = lt.loc[VARS["dl_mbps"][0]]
 num("WCompletoDl", kk["W_completo"], ".0f"); num("WCompletoUl", lt.loc[VARS["ul_mbps"][0], "W_completo"], ".0f")
 num("WUl", lt.loc[VARS["ul_mbps"][0], "W_obs"], ".0f")
@@ -782,15 +837,23 @@ for gname, mask in GRUPOS.items():
     for col, label, model in TESTES:
         ya, yb = (g.loc[g.client == c, col].to_numpy() for c in (A, B))
         r = lrt(ya, yb, model)
+        welch = stats.ttest_ind(ya, yb, equal_var=False)
         grows.append({"grupo": gname, "variável": label, "n_A": len(ya), "n_B": len(yb),
                       "média_A": ya.mean(), "média_B": yb.mean(), "mediana_A": np.median(ya), "mediana_B": np.median(yb),
                       "W_obs": r["W_obs"], "p-valor": stats.chi2.sf(r["W_obs"], 1), "decisão": decide(r["W_obs"]),
                       "p Mann-Whitney": stats.mannwhitneyu(ya, yb).pvalue,
                       # IC 95% de Welch para μA − μB: "não rejeitar" não é "iguais"; o IC mostra o tamanho plausível
-                      **dict(zip(("IC_inf", "IC_sup"), stats.ttest_ind(ya, yb, equal_var=False).confidence_interval(0.95))),
-                      "p Welch": stats.ttest_ind(ya, yb, equal_var=False).pvalue})
+                      **dict(zip(("IC_inf", "IC_sup"), welch.confidence_interval(0.95))),
+                      "p Welch": welch.pvalue})
 gt = pd.DataFrame(grows).set_index(["grupo", "variável"])
+M_ROB = len(GRUPOS) * len(TESTES)
+for origem, destino in (("p-valor", "p LRT Bonferroni"), ("p Mann-Whitney", "p MW Bonferroni"), ("p Welch", "p Welch Bonferroni")):
+    gt[destino] = np.minimum(1.0, M_ROB * gt[origem])
 salvar_tabela(gt.reset_index("variável"), "lrt_por_grupo_servidor", fmt="{:.4g}")  # completa (apêndice)
+salvar_tabela(gt[["n_A", "n_B", "mediana_A", "mediana_B", "p Welch"]].reset_index("variável"),
+              "robustez_detalhes", so_tex=True)
+salvar_tabela(gt[["p LRT Bonferroni", "p MW Bonferroni", "p Welch Bonferroni"]].reset_index("variável"),
+              "robustez_bonferroni", fmt="{:.4g}")
 gt["IC 95% de μA−μB"] = [f"$[{lo:.3g};\\ {hi:.3g}]$" for lo, hi in zip(gt.IC_inf, gt.IC_sup)]
 # corpo do relatório: uma tabela para throughput e outra para RTT, com "down/up" no lugar do nome longo (cabe com letra legível)
 for nome, prefixo in (("thr", "Throughput"), ("rtt", "RTT")):
@@ -801,7 +864,7 @@ for nome, prefixo in (("thr", "Throughput"), ("rtt", "RTT")):
 G = lambda grupo, col: gt.loc[(grupo, VARS[col][0])]
 num("PComumDl", G("período comum", "rtt_dl_ms")["p-valor"], ".2f")
 num("PComumUl", G("período comum", "rtt_ul_ms")["p-valor"], ".2f")
-for col, nome in (("rtt_dl_ms", "Dl"), ("rtt_ul_ms", "Ul")):  # médias iguais, mas Mann-Whitney vê ~1 ms de diferença
+for col, nome in (("rtt_dl_ms", "Dl"), ("rtt_ul_ms", "Ul")):
     r = G("período comum", col)
     num(f"MwComum{nome}", r["p Mann-Whitney"], ".1g")
     num(f"MedComum{nome}A", r["mediana_A"], ".1f"); num(f"MedComum{nome}B", r["mediana_B"], ".1f")
@@ -810,11 +873,11 @@ num("PProxDl", G("próximos", "rtt_dl_ms")["p-valor"], ".2f")
 r = G("próximos", "rtt_ul_ms"); num("ProxUlA", r["média_A"], ".1f"); num("ProxUlB", r["média_B"], ".1f")
 assert r["p-valor"] < 0.001 and abs(r["média_A"] - r["média_B"]) < 1  # texto: significativo, mas < 1 ms
 assert G("distantes", "rtt_dl_ms")["p-valor"] < 0.001
-r = G("próximos", "rtt_dl_ms")  # texto: médias iguais; Mann-Whitney rejeita por diferença de mediana < 1 ms
+r = G("próximos", "rtt_dl_ms")  # médias inconclusivas e medianas observadas próximas; MW usa postos
 assert r["p-valor"] > ALPHA and r["p Mann-Whitney"] < ALPHA and abs(r["mediana_A"] - r["mediana_B"]) < 1
 ANTES_TROCA = ["próximos", "distantes", "período comum"]
 assert all((G(g, c)["p-valor"] < ALPHA) for g in ANTES_TROCA for c in ("dl_mbps", "ul_mbps"))  # incluem o regime lento
-# texto: depois da troca, médias de download não diferem (LRT), mas as distribuições sim (Mann-Whitney); upload difere
+# texto: depois da mudança, LRT de download não rejeita; MW detecta diferença de postos; upload rejeita
 for g in ("após troca", "após troca, próximos"):
     assert G(g, "dl_mbps")["p-valor"] > ALPHA and G(g, "dl_mbps")["p Mann-Whitney"] < ALPHA
     assert G(g, "ul_mbps")["p-valor"] < ALPHA
@@ -827,7 +890,6 @@ num("AposProxDlP", G("após troca, próximos", "dl_mbps")["p-valor"], ".2f")
 r = G("após troca", "ul_mbps")
 num("AposUlA", r["média_A"], ".0f"); num("AposUlB", r["média_B"], ".0f"); num("AposUlP", r["p-valor"], ".1e")
 # Bonferroni sobre os testes de robustez: as rejeições citadas no texto precisam sobreviver a α/M_rob
-M_ROB = len(GRUPOS) * len(TESTES)
 num("MRob", M_ROB, "d"); num("AlfaRob", ALPHA / M_ROB, ".4f")
 CITADAS = [(g, c) for g in ANTES_TROCA for c in ("dl_mbps", "ul_mbps")] + [
     ("após troca", "ul_mbps"), ("distantes", "rtt_dl_ms"), ("próximos", "rtt_ul_ms")]
@@ -867,6 +929,8 @@ num("ProxDlIC", IC("próximos", "rtt_dl_ms"))
 assert all(abs(G(g, c)[k]) < 10 for g, c in (("período comum", "rtt_dl_ms"), ("período comum", "rtt_ul_ms"), ("próximos", "rtt_dl_ms"))
            for k in ("IC_inf", "IC_sup"))  # texto: qualquer diferença real de RTT é de poucos ms
 num("NRecortes", len(GRUPOS), "d")
+num("MwComumDlBonf", G("período comum", "rtt_dl_ms")["p MW Bonferroni"], ".3f")
+num("MwComumUlBonf", G("período comum", "rtt_ul_ms")["p MW Bonferroni"], ".4f")
 
 per = np.where(sel.timestamp >= INICIO_COMUM, "período comum", "antes do client01")
 tab200 = (sel.assign(grupo=np.where(sel.dist, "distantes", "próximos"), período=per, rtt_alto=sel.rtt_dl_ms > 200)
@@ -882,5 +946,5 @@ salvar_tabela(rt[sorted(rt.columns)], "rtt_acima_200ms_todos", fmt="{:.0f}")
 
 # ================================================================ números do texto
 (TAB / "numeros.tex").write_text("% gerado por analise.py — não editar à mão\n"
-                                 + "".join(f"\\newcommand{{\\num{k}}}{{{v}}}\n" for k, v in NUM.items()))
+                                 + "".join(f"\\newcommand{{\\num{k}}}{{{v}}}\n" for k, v in NUM.items()), encoding="utf-8")
 print(f"ok — {len(NUM)} números, figuras em {FIG} e tabelas em {TAB}")
