@@ -544,8 +544,8 @@ onde $C$ não depende de $\beta$. Derivando, $\hat\beta=k/\bar y$.
         (\numKHZeroDl{} no download). Sob $H_1$ ($k$ comum, $\beta_A\neq\beta_B$), o MLE de $k$ maximiza o perfil
         $\ell(k)$ com $\hat\beta_g=k/\Yb_g$ e vale \numKHUmDl: misturar dois clientes com médias diferentes aumenta a
         dispersão da amostra conjunta e reduz $\hat k$. Com o $k$ de $H_1$, $W$ do download subiria de
-        \numWDl{} para \numWKHUmDl. Como $W$ é proporcional a $k$, nossa escolha de estimar $k$ sob $H_0$ é \textbf{conservadora} (comparação com o LRT completo na
-        Seção~\ref{sec:lrtnum}) e
+        \numWDl{} para \numWKHUmDl. Como $W$ é proporcional a $k$, nossa escolha de estimar $k$ sob $H_0$ é \textbf{conservadora} (comparação com o LRT completo no
+        Apêndice~\ref{ap:lrt}) e
         não muda nenhuma decisão. Os valores de $\bar Y_A$, $\bar Y_B$, $\ell_0$, $\ell_1$ e $W_{\mathrm{obs}}$ estão
         na Seção~\ref{sec:lrtnum}.
 \end{enumerate}
@@ -768,8 +768,7 @@ que também verifica as identidades usadas nas estatísticas dos LRTs.
 \subsection*{Comparação complementar de modelos} Para medir o quanto os modelos escolhidos se afastam dos dados,
 comparamos o AIC ($2\cdot\text{parâmetros}-2\ell$; menor é melhor) com alternativas sugeridas pelos gráficos: a
 log-normal, uma mistura de 2 log-normais (ajustada por EM com 12 inicializações e semente 42) e, para a perda, a Beta-Binomial, em que $p$ varia entre
-testes. A tabela mostra o $\Delta$AIC em relação ao melhor modelo de cada linha (tabela completa, com $\ell$, no
-Apêndice~\ref{ap:mle}).
+testes. A tabela mostra o $\Delta$AIC em relação ao melhor modelo de cada linha (tabela completa, com $\ell$, logo abaixo).
 
 \begin{table}[H]\centering
 \caption{$\Delta$AIC entre os modelos candidatos (0 = menor AIC).}
