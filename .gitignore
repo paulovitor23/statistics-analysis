@@ -1,3 +1,9 @@
 .venv/
 __pycache__/
 .DS_Store
+
+# relatório (LaTeX/PDF) fica fora do repositório
+relatorio.tex
+relatorio.pdf
+tabelas/*.tex
+*.pdf

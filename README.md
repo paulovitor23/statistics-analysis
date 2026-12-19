@@ -12,15 +12,12 @@ Projeto final de **COE241 / COS868 — Probabilidade e Estatística** (2026/2): 
 ```
 .
 ├── analise.py          # script único: EDA → MLE → Bayes → LRT
-├── relatorio.tex       # relatório final em LaTeX (partes 1 e 2) — gera o PDF
-├── relatorio.pdf       # relatório compilado e revisado visualmente
 ├── test_analise.py     # regressões numéricas e verificação da saída UTF-8
 ├── requirements.txt    # dependências Python
 ├── data/
 │   └── ndt_tests_corrigido.csv   # dataset (7087 testes, 13 clientes, 7 servidores, ago/2025)
 ├── figuras/            # gráficos gerados pelo script
-└── tabelas/            # tabelas geradas pelo script (.tex para o relatório, .md para leitura)
-                        # e numeros.tex: os números citados no texto, como macros LaTeX
+└── tabelas/            # tabelas geradas pelo script (.md)
 ```
 
 ## Como rodar
@@ -52,37 +49,23 @@ As saídas de texto são gravadas explicitamente em UTF-8, inclusive no Windows.
 versões das dependências, os cálculos são reproduzíveis. Versões diferentes podem produzir pequenas
 diferenças numéricas, especialmente nas simulações; a aparência dos gráficos também depende das fontes instaladas.
 
-## Gerar o PDF
-
-Rode o script antes: o `relatorio.tex` inclui as tabelas de `tabelas/*.tex` e os números de `tabelas/numeros.tex` com `\input{}`, e as imagens de `figuras/`.
-
-- **Overleaf:** envie `relatorio.tex` junto com as pastas `figuras/` e `tabelas/` e compile com pdfLaTeX (o padrão).
-- **Local:** com uma distribuição LaTeX instalada (MacTeX, TeX Live ou Tectonic):
-
-```bash
-pdflatex -interaction=nonstopmode -halt-on-error relatorio.tex
-pdflatex -interaction=nonstopmode -halt-on-error relatorio.tex
-```
-
-A segunda execução resolve as referências cruzadas. Como alternativa, execute `tectonic relatorio.tex`,
-que gerencia as passagens necessárias. Pacotes usados incluem babel, lmodern, geometry, booktabs,
-adjustbox, float, amsmath, pdflscape e hyperref.
-
 ## O que o script faz
 
 | Etapa | Saída |
 |---|---|
-| **Pré-processamento:** remove as 7 linhas com −1 (marcador de teste que falhou) e registra o período de cada cliente | `tabelas/preproc_*.{tex,md}` |
-| **EDA:** média, mediana, variância, desvio e quantis 0,9/0,95/0,99 por cliente e por servidor; quantis baixos (0,01/0,05/0,1) de throughput | `tabelas/eda_*.{tex,md}`; `figuras/eda_*.png` (histogramas, boxplots, scatters, série temporal) |
-| **MLE:** Gamma (throughput), Normal (RTT) e Binomial com nₜ=1000 (perda) para client01 e client08; comparação complementar por AIC com log-normal, mistura de 2 log-normais (EM) e Beta-Binomial | `tabelas/mle_parametros.{tex,md}`, `tabelas/comparacao_modelos.{tex,md}`; `figuras/mle_ajuste_<cliente>_<grupo>.png` (histograma + densidade/massa, QQ-plot) |
-| **Bayes:** Gamma–Gamma, Normal–Normal e Beta–Binomial com divisão 70/30 (cronológica e aleatória), σ² e k da Seção 3.2 como pede o enunciado; preditiva posterior comparada com o teste; variante com σ² e k só do treino; sensibilidade à prior e a nₜ; intervalos de credibilidade de 95% | `tabelas/bayes_resultados.{tex,md}`, `tabelas/bayes_param_conhecido.{tex,md}`, `tabelas/bayes_sensibilidade_prior.{tex,md}`, `tabelas/bayes_verificacao_mc.{tex,md}` (checagem por Monte Carlo da preditiva); `figuras/bayes_preditiva_vs_teste.png` |
-| **LRT:** throughput (Gamma, k conhecido) e RTT (Normal, σ² conhecida), client01 vs client08, α = 0,05; reporta ℓ₀, ℓ₁, log Λ, W e p-valores brutos e com Bonferroni | `tabelas/lrt_resultados.{tex,md}`; comparação com o LRT completo e sensibilidade heurística AR(1) nos apêndices |
+| **Pré-processamento:** remove as 7 linhas com −1 (marcador de teste que falhou) e registra o período de cada cliente | `tabelas/preproc_*.md` |
+| **EDA:** média, mediana, variância, desvio e quantis 0,9/0,95/0,99 por cliente e por servidor; quantis baixos (0,01/0,05/0,1) de throughput | `tabelas/eda_*.md`; `figuras/eda_*.png` (histogramas, boxplots, scatters, série temporal) |
+| **MLE:** Gamma (throughput), Normal (RTT) e Binomial com nₜ=1000 (perda) para client01 e client08; comparação complementar por AIC com log-normal, mistura de 2 log-normais (EM) e Beta-Binomial | `tabelas/mle_parametros.md`, `tabelas/comparacao_modelos.md`; `figuras/mle_ajuste_<cliente>_<grupo>.png` (histograma + densidade/massa, QQ-plot) |
+| **Bayes:** Gamma–Gamma, Normal–Normal e Beta–Binomial com divisão 70/30 (cronológica e aleatória), σ² e k da Seção 3.2 como pede o enunciado; preditiva posterior comparada com o teste; variante com σ² e k só do treino; sensibilidade à prior e a nₜ; intervalos de credibilidade de 95% | `tabelas/bayes_resultados.md`, `tabelas/bayes_param_conhecido.md`, `tabelas/bayes_sensibilidade_prior.md`, `tabelas/bayes_verificacao_mc.md` (checagem por Monte Carlo da preditiva); `figuras/bayes_preditiva_vs_teste.png` |
+| **LRT:** throughput (Gamma, k conhecido) e RTT (Normal, σ² conhecida), client01 vs client08, α = 0,05; reporta ℓ₀, ℓ₁, log Λ, W e p-valores brutos e com Bonferroni | `tabelas/lrt_resultados.md`; comparação com o LRT completo e sensibilidade heurística AR(1) nos apêndices |
 | **Robustez exploratória:** seis recortes por servidor, período e regime; intervalos e teste de Welch; Mann–Whitney; Bonferroni separado para os 24 testes de cada método; autocorrelação e efeito de nₜ na perda | `tabelas/lrt_por_grupo_servidor.*`, `tabelas/robustez_bonferroni.*`, `tabelas/rtt_acima_200ms*.*`, `tabelas/rtt_mediano_cliente_servidor.*`, `tabelas/autocorrelacao.*`, `tabelas/bayes_sensibilidade_nt.*` |
 
-As tabelas `tabelas/corpo_*.tex` são versões compactas usadas no corpo do `relatorio.tex`, e `tabelas/numeros.tex` define uma macro LaTeX (`\numXxx`) para cada número citado no texto. Assim, nenhum número estatístico do relatório é digitado à mão: rodar o script de novo atualiza tabelas e texto juntos.
+O relatório (PDF) é entregue à parte e não fica neste repositório. O script também grava, para uso do relatório,
+versões LaTeX das tabelas (`tabelas/*.tex`) e `tabelas/numeros.tex`, com uma macro para cada número citado no texto;
+esses arquivos são ignorados pelo git.
 
 Os grupos de figuras são `throughput`, `rtt` e `perda`, com até duas variáveis por grupo. As imagens
-completas de cinco variáveis também são geradas para inspeção fora do PDF. Para contagens de perda,
+completas de cinco variáveis também são geradas, com todos os painéis juntos. Para contagens de perda,
 os histogramas usam classes de largura 1, compatíveis com a escala das massas de probabilidade.
 
 O EM usa 12 inicializações e seleciona a maior log-verossimilhança convergente, em escala original.
